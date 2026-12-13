@@ -41,7 +41,7 @@ test("exported numeric slices carry their period, units, provenance and all terr
   assert.match(delhi, /Модель|модель|Реконструк|реконструк/);
   assert.match(delhi, /author_model/);
   assert.match(rows[0], /"confidence_kt";"confidence_kg";"confidence_share"/);
-  assert.match(delhi, /0\.2\.2; numeric baseline 8de6fa3/);
+  assert.match(delhi, /0\.2\.3; numeric baseline 8de6fa3/);
   const checkedNational = buildSliceCsv({ year: 2024, oil: "all", scenario: "sea" }).split("\r\n")[1];
   assert.match(checkedNational, /"source_linked";"modelled";"modelled"/);
 });

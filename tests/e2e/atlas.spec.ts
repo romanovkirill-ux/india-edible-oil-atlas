@@ -224,6 +224,86 @@ test("small territories retain a nonzero population with explicit units", async 
   }
 });
 
+test("map readout persists after touch or click, follows parameters and clears with selection", async ({ page, isMobile }) => {
+  const oil = page.getByLabel("Масло", { exact: true });
+  await oil.selectOption("sun");
+  const map = page.locator(".india-map");
+  const maharashtra = map.getByRole("button", { name: /^Махараштра:/ });
+  const andhraPradesh = map.getByRole("button", { name: /^Андхра-Прадеш:/ });
+  const territory = page.getByLabel("Выбрать территорию");
+  const info = page.getByTestId("hover-info");
+  const value = page.getByTestId("metric-value");
+  const unit = page.getByTestId("metric-unit");
+  const heading = page.getByRole("heading", { level: 1 });
+  const selectedText = "Махараштра · 2,1 кг/чел в год";
+  const instruction = "Выберите территорию на карте или в списке. Карта доступна с клавиатуры.";
+
+  // tap() sends a real touch sequence on the SVG, including pointer release.
+  // A dropdown or keyboard-only selection would miss the reported mobile bug.
+  if (isMobile) await maharashtra.tap();
+  else await maharashtra.click();
+  await expect(territory).toHaveValue("Maharashtra");
+  await expect(maharashtra).toHaveAttribute("aria-pressed", "true");
+  await expect(info).toHaveText(selectedText);
+
+  if (!isMobile) {
+    await andhraPradesh.hover();
+    await expect(info).toHaveText("Андхра-Прадеш · 4,1 кг/чел в год");
+    await expect(territory).toHaveValue("Maharashtra");
+    await expect(value).toHaveText("2,1");
+    await andhraPradesh.focus();
+    await expect(info).toContainText("Андхра-Прадеш");
+    await heading.hover(); // Native pointerleave must restore the selection.
+    await expect(info).toHaveText(selectedText);
+  } else {
+    await maharashtra.focus();
+  }
+  await oil.focus(); // Blur the SVG target without changing the selected state.
+  await expect(info).toHaveText(selectedText);
+  await heading.scrollIntoViewIfNeeded();
+  await info.scrollIntoViewIfNeeded();
+  await expect(info).toBeVisible();
+  await expect(info).toHaveText(selectedText);
+  await expect(territory).toHaveValue("Maharashtra");
+
+  async function expectCurrentSelectionReadout() {
+    const displayedValue = await value.innerText();
+    const displayedUnit = await unit.innerText();
+    await expect(info).toHaveText(`Махараштра · ${displayedValue} ${displayedUnit}`);
+    await expect(territory).toHaveValue("Maharashtra");
+  }
+  await page.getByRole("button", { name: "тыс. т", exact: true }).click();
+  await expect(value).toHaveText("276");
+  await expect(unit).toHaveText("тыс. т");
+  await expectCurrentSelectionReadout();
+  const sunflowerValue = await value.innerText();
+  await oil.selectOption("all");
+  await expect(value).not.toHaveText(sunflowerValue);
+  await expectCurrentSelectionReadout();
+  const historicalValue = await value.innerText();
+  await page.getByRole("slider", { name: "Год", exact: true }).press("End");
+  await expect(page.getByTestId("selected-year")).toHaveText("2035");
+  await expect(value).not.toHaveText(historicalValue);
+  await expectCurrentSelectionReadout();
+
+  // A second real activation of the same SVG territory removes the selection.
+  if (isMobile) await maharashtra.tap();
+  else await maharashtra.click();
+  if (!isMobile) await heading.hover();
+  await oil.focus();
+  await expect(territory).toHaveValue("");
+  await expect(maharashtra).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("map-title")).toHaveText("Вся Индия");
+  await expect(info).toHaveText(instruction);
+  if (!isMobile) {
+    await andhraPradesh.hover();
+    await expect(info).toContainText("Андхра-Прадеш");
+    await expect(territory).toHaveValue("");
+    await heading.hover();
+    await expect(info).toHaveText(instruction);
+  }
+});
+
 test("all 36 map targets support keyboard selection and inspection leaves selection stable", async ({ page, isMobile }) => {
   const map = page.locator(".india-map");
   await expect(map.getByRole("button")).toHaveCount(36);
@@ -303,7 +383,7 @@ test("CSV download includes all territories, units and model provenance", async 
     expect(Number(column(row, "kg_per_person"))).toBeGreaterThan(0);
     expect(column(row, "value_status")).not.toBe("");
     expect(column(row, "source_ids")).not.toBe("");
-    expect(column(row, "model_version")).toContain("0.2.2");
+    expect(column(row, "model_version")).toContain("0.2.3");
   }
   const kerala = rows.find((row) => column(row, "territory_id") === "Kerala")!;
   expect(column(kerala, "confidence_kg")).toBe("modelled");
