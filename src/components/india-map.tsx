@@ -7,10 +7,6 @@ const MARK = new Set([
   "Lakshadweep", "Chandigarh", "Dadra and Nagar Haveli",
   "Daman and Diu", "Puducherry", "Delhi",
 ]);
-const STEP_CLASS = [
-  "fill-step-0", "fill-step-1", "fill-step-2", "fill-step-3",
-  "fill-step-4", "fill-step-5", "fill-step-6",
-];
 type Props = {
   year: number;
   oil: OilId | "all";
@@ -31,14 +27,15 @@ export function IndiaMap(props: Props) {
     const state = slice(props.scenario, props.year, geometry.id, props.oil);
     const value = state[scale.metric];
     const step = getColorStep(value, scale);
+    const color = step === null ? undefined : scale.bins[step].color;
     const selected = props.selected === geometry.id;
     const on = selected || props.hover === geometry.id;
     const label = ru.get(geometry.id) ?? geometry.id;
     const tooltip = `${label}: ${formatMapValue(value, scale)}. ${props.year}. Модельная оценка. ${selected ? "Выбран. Нажмите, чтобы снять выбор." : "Нажмите, чтобы выбрать."}`;
-    const cls = (step === null ? "fill-muted" : STEP_CLASS[step])
+    const cls = (step === null ? "fill-muted" : `fill-step-${step}`)
       + (on ? " is-on" : "")
       + " focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent";
-    return { geometry, selected, label, tooltip, cls, marker: geometry.marker || MARK.has(geometry.id) };
+    return { geometry, selected, label, tooltip, cls, step, color, marker: geometry.marker || MARK.has(geometry.id) };
   });
 
   function activate(event: KeyboardEvent<SVGElement>, id: string) {
@@ -62,11 +59,13 @@ export function IndiaMap(props: Props) {
         Кружки увеличивают маленькие территории. Линии соединяют вынесенные кружки с их географией.
         Используется сохранённая версия границ: Ладакх внутри Джамму и Кашмира, Дадра и Даман раздельно.
       </desc>
-      {rows.map(({ geometry, selected, tooltip, cls, marker }) => (
+      {rows.map(({ geometry, selected, tooltip, cls, step, color, marker }) => (
         <path
           key={geometry.id}
           d={geometry.d}
           className={cls}
+          style={{ fill: color }}
+          data-color-step={step ?? undefined}
           role={marker ? undefined : "button"}
           tabIndex={marker ? -1 : 0}
           aria-label={marker ? undefined : tooltip}
@@ -83,7 +82,7 @@ export function IndiaMap(props: Props) {
         </path>
       ))}
       {/* Draw markers last, so a later polygon cannot cover a target or its focus. */}
-      {rows.filter((row) => row.marker).map(({ geometry, selected, label, tooltip, cls }) => (
+      {rows.filter((row) => row.marker).map(({ geometry, selected, label, tooltip, cls, step, color }) => (
         <g key={`${geometry.id}-marker`}>
           {geometry.callout?.anchors.map(([x, y], index) => (
             <line
@@ -99,6 +98,8 @@ export function IndiaMap(props: Props) {
             cx={geometry.cx} cy={geometry.cy}
             r={selected ? 8 : 6.5}
             className={cls}
+            style={{ fill: color }}
+            data-color-step={step ?? undefined}
             role="button" tabIndex={0}
             aria-label={tooltip} aria-pressed={selected}
             onClick={() => props.onSelect(geometry.id)}
@@ -124,6 +125,3 @@ export function IndiaMap(props: Props) {
     </svg>
   );
 }
-
-export const STEP_COUNT = 7;
-

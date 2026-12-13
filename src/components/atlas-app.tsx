@@ -5,7 +5,7 @@ import { BasketChart, ScenarioChart } from "@/components/oil-chart";
 import { SunflowerAllocationNotice } from "@/components/sunflower-allocation-notice";
 import { basket, OILS, rankStates, SCENARIOS, slice, stateById, STATES, type OilId, type ScenarioId } from "@/data/model";
 import { MODEL_DISCLOSURES, SOURCES, valueProvenance } from "@/data/provenance";
-import { getMapScale, type MapMetric } from "@/lib/map-scale";
+import { getColorStep, getMapScale, type MapMetric } from "@/lib/map-scale";
 import { formatPopulation } from "@/lib/presentation";
 import { buildSliceCsv } from "@/lib/export";
 
@@ -69,6 +69,8 @@ export function AtlasApp() {
   const placeName = place?.ru ?? "Вся Индия";
   const oilName = oil === "all" ? "Все масла" : OILS.find((item) => item.id === oil)!.ru;
   const here = slice(scenario, year, stateId, oil);
+  const selectedStep = stateId ? getColorStep(here[effectiveMetric], scale) : null;
+  const selectedBin = selectedStep === null ? null : scale.bins[selectedStep];
   const activeSc = SCENARIOS.find((item) => item.id === scenario)!;
   const ranks = rankStates(scenario, year, oil, effectiveMetric);
   const mix = basket(scenario, year, stateId);
@@ -190,10 +192,32 @@ export function AtlasApp() {
             <IndiaMap year={year} oil={oil} scenario={scenario} metric={effectiveMetric} selected={stateId} hover={hover} onSelect={(id) => { setStateId((current) => current === id ? null : id); setHover(null); }} onHover={setHover} />
             <div className="mt-2 border-t border-line pt-3" data-testid="map-legend" aria-label={"Фиксированная шкала: " + scale.unit}>
               <p className="text-sm font-medium">Цвет расчётной оценки: {scale.unit}</p>
-              <div className="mt-2 grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-7">
-                {scale.bins.map((bin) => <div key={bin.step} className="min-w-0 text-xs tabular-nums"><span className={"mb-1 block h-3 rounded-sm bg-step-" + bin.step} /><span>{bin.label}</span></div>)}
+              <div className={"mt-2 grid gap-2 " + (scale.bins.length === 9 ? "grid-cols-3" : "grid-cols-4 sm:grid-cols-7")}>
+                {scale.bins.map((bin) => (
+                  <div
+                    key={bin.step}
+                    className="map-legend-bin min-w-0 text-xs tabular-nums"
+                    data-testid="map-legend-bin"
+                    data-step={bin.step}
+                    data-active={selectedStep === bin.step ? "true" : "false"}
+                    aria-current={selectedStep === bin.step ? "true" : undefined}
+                  >
+                    <span
+                      className="mb-1 block h-3 rounded-sm"
+                      style={{ background: bin.color }}
+                      data-testid="map-legend-swatch"
+                      aria-hidden="true"
+                    />
+                    <span>{bin.label}</span>
+                  </div>
+                ))}
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-muted">Фиксированные интервалы для всех лет и сценариев выбранного показателя. Одинаковый цвет означает один и тот же интервал значений.</p>
+              {selectedBin && (
+                <p className="mt-2 text-sm tabular-nums" data-testid="map-legend-selection" aria-live="polite" aria-atomic="true">
+                  <strong>{placeName}:</strong> {showValue(here[effectiveMetric], effectiveMetric)} {scale.unit} → {selectedBin.label}
+                </p>
+              )}
+              <p className="mt-2 text-xs leading-relaxed text-muted">{scale.description}</p>
             </div>
             <details className="mt-3 text-xs leading-relaxed text-muted">
               <summary className="cursor-pointer">Границы и малые территории</summary>

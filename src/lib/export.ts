@@ -14,7 +14,7 @@ export function buildSliceCsv({ year, oil, scenario }: { year: number; oil: OilI
     const shareProvenance = valueProvenance({ year, oil, scenario, stateId: territory.id, metric: "share" });
     const urls = provenance.sourceIds.map((id) => SOURCES.find((source) => source.id === id)?.url).filter(Boolean).join(" | ");
     const limitations = [...new Set([...provenance.limitations, ...tonneProvenance.limitations, ...shareProvenance.limitations])].join(" | ");
-    rows.push([territory.id ?? "India", territory.ru, year, provenance.periodLabel, oil, scenario, values.kt, values.kg, values.share, values.popM, provenance.label, provenance.sourceIds.join("|"), provenance.kind, tonneProvenance.confidence, provenance.confidence, shareProvenance.confidence, limitations, urls, "0.2.1; numeric baseline 8de6fa3"]);
+    rows.push([territory.id ?? "India", territory.ru, year, provenance.periodLabel, oil, scenario, values.kt, values.kg, values.share, values.popM, provenance.label, provenance.sourceIds.join("|"), provenance.kind, tonneProvenance.confidence, provenance.confidence, shareProvenance.confidence, limitations, urls, "0.2.2; numeric baseline 8de6fa3"]);
   }
   return rows.map((row) => row.map(csvCell).join(";")).join("\r\n") + "\r\n";
 }

@@ -41,14 +41,56 @@ test("nearly equal IPF shares receive the same colour", () => {
   }
 });
 
+test("the detailed oil/kg scale separates Maharashtra and Andhra Pradesh without changing their values", () => {
+  const scale = getMapScale("kg", "sun");
+  assert.deepEqual(scale.thresholds, [0.25, 0.5, 1, 2, 3, 4, 5, 10]);
+  assert.equal(scale.bins.length, 9);
+  assert.equal(new Set(scale.bins.map((bin) => bin.color)).size, 9);
+  for (const [index, bin] of scale.bins.entries()) {
+    assert.match(bin.color, /^#[0-9a-f]{6}$/i, "Each interval has an opaque colour");
+    assert.equal(bin.min, index === 0 ? 0 : scale.bins[index - 1].max);
+  }
+  assert.equal(scale.bins.at(-1)!.max, null);
+  assert.equal(scale.bins.at(-1)!.label, "≥ 10");
+  assert.equal(getColorStep(10, scale), 8);
+  assert.equal(getColorStep(40, scale), 8);
+
+  const maharashtra = slice("sea", 2025, "Maharashtra", "sun").kg;
+  const andhraPradesh = slice("sea", 2025, "Andhra Pradesh", "sun").kg;
+  const maharashtraStep = getColorStep(maharashtra, scale)!;
+  const andhraStep = getColorStep(andhraPradesh, scale)!;
+  assert.equal(maharashtraStep, 4);
+  assert.equal(andhraStep, 6);
+  assert.equal(scale.bins[maharashtraStep].label, "2 – < 3");
+  assert.equal(scale.bins[andhraStep].label, "4 – < 5");
+  assert.notEqual(scale.bins[maharashtraStep].color, scale.bins[andhraStep].color);
+  assert.deepEqual(getMapScale("kg", "palm").bins, scale.bins, "Other individual oils use the same fixed scale");
+});
+
+test("all other metric scopes retain their seven fixed intervals and original colours", () => {
+  const originalColors = ["#efe8da", "#ead3bc", "#e2b494", "#d48a66", "#c25a38", "#9c3b24", "#5c2216"];
+  const cases = [
+    { metric: "kg" as const, oil: "all" as const, thresholds: [5, 10, 15, 20, 25, 30] },
+    { metric: "kt" as const, oil: "all" as const, thresholds: [50, 100, 250, 500, 1000, 2500] },
+    { metric: "kt" as const, oil: "sun" as const, thresholds: [10, 25, 50, 100, 250, 500] },
+    { metric: "share" as const, oil: "sun" as const, thresholds: [0.025, 0.05, 0.1, 0.2, 0.35, 0.5] },
+  ];
+  for (const { metric, oil, thresholds } of cases) {
+    const scale = getMapScale(metric, oil);
+    assert.deepEqual(scale.thresholds, thresholds);
+    assert.equal(scale.bins.length, 7);
+    assert.deepEqual(scale.bins.map((bin) => bin.color), originalColors);
+  }
+});
+
 test("round-off at every threshold is stable, while real differences remain visible", () => {
   for (const metric of ["kg", "kt", "share"] as const) {
     const scale = getMapScale(metric, "palm");
-    assert.equal(scale.bins.length, 7);
-    assert.equal(scale.thresholds.length, 6);
-    for (const threshold of scale.thresholds) {
+    assert.equal(scale.bins.length, scale.thresholds.length + 1);
+    for (const [index, threshold] of scale.thresholds.entries()) {
       const noise = Math.max(1, threshold) * 1e-12;
       const measurable = Math.max(1, threshold) * 1e-6;
+      assert.equal(getColorStep(threshold, scale), index + 1, "A threshold belongs to the interval on its right");
       assert.equal(getColorStep(threshold - noise, scale), getColorStep(threshold, scale));
       assert.equal(getColorStep(threshold + noise, scale), getColorStep(threshold, scale));
       assert.ok(getColorStep(threshold - measurable, scale)! < getColorStep(threshold + measurable, scale)!);
@@ -61,16 +103,19 @@ test("the all-oils share fallback also exposes kilograms to the legend", () => {
   assert.equal(scale.metric, "kg");
   assert.equal(scale.unit, getMapScale("kg", "all").unit);
   assert.deepEqual(scale.thresholds, getMapScale("kg", "all").thresholds);
+  assert.deepEqual(scale.bins, getMapScale("kg", "all").bins);
 });
 
 test("invalid values are not silently displayed as zero", () => {
-  const scale = getMapScale("kg", "all");
-  for (const value of [NaN, Infinity, -Infinity, -1]) {
-    assert.equal(getColorStep(value, scale), null);
-    assert.equal(formatMapValue(value, scale), "нет данных");
+  for (const oil of ["all", "sun"] as const) {
+    const scale = getMapScale("kg", oil);
+    for (const value of [NaN, Infinity, -Infinity, -1]) {
+      assert.equal(getColorStep(value, scale), null);
+      assert.equal(formatMapValue(value, scale), "нет данных");
+    }
+    assert.equal(getColorStep(0, scale), 0);
+    assert.match(formatMapValue(0.00001, scale), /^< 0,01/);
   }
-  assert.equal(getColorStep(0, scale), 0);
-  assert.match(formatMapValue(0.00001, scale), /^< 0,01/);
 });
 
 type Point = [number, number];
