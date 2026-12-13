@@ -11,6 +11,7 @@ import { buildSliceCsv } from "@/lib/export";
 
 const nf1 = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
+const MAP_INSTRUCTION = "Выберите территорию на карте или в списке. Карта доступна с клавиатуры.";
 const territories = [...STATES].sort((a, b) => a.ru.localeCompare(b.ru, "ru"));
 const sourceStatuses = {
   verified_scope: "Проверен охват",
@@ -76,7 +77,8 @@ export function AtlasApp() {
   const mix = basket(scenario, year, stateId);
   const passport = valueProvenance({ year, oil, scenario, stateId, metric: effectiveMetric });
   const forecast = year > 2025;
-  const hoverValue = hover ? slice(scenario, year, hover, oil) : null;
+  const mapInfoId = hover ?? stateId;
+  const mapInfoValue = hover ? slice(scenario, year, hover, oil) : stateId ? here : null;
 
   function selectYear(value: number) {
     setPlaying(false);
@@ -186,8 +188,11 @@ export function AtlasApp() {
               </div>
             </div>
             {oil === "sun" && year === 2025 && <SunflowerAllocationNotice />}
-            <div className="mt-3 min-h-10 rounded-lg bg-bg px-3 py-2 text-sm" data-testid="hover-info">
-              {hover && hoverValue ? <><strong>{stateById(hover)?.ru}</strong> · {showValue(hoverValue[effectiveMetric], effectiveMetric)} {scale.unit}</> : "Выберите территорию на карте или в списке. Карта доступна с клавиатуры."}
+            <div className="mt-3 grid min-h-10 rounded-lg bg-bg px-3 py-2 text-sm">
+              <span className="invisible col-start-1 row-start-1" aria-hidden="true">{MAP_INSTRUCTION}</span>
+              <span className="col-start-1 row-start-1" data-testid="hover-info">
+                {mapInfoId && mapInfoValue ? <><strong>{stateById(mapInfoId)?.ru}</strong> · {showValue(mapInfoValue[effectiveMetric], effectiveMetric)} {scale.unit}</> : MAP_INSTRUCTION}
+              </span>
             </div>
             <IndiaMap year={year} oil={oil} scenario={scenario} metric={effectiveMetric} selected={stateId} hover={hover} onSelect={(id) => { setStateId((current) => current === id ? null : id); setHover(null); }} onHover={setHover} />
             <div className="mt-2 border-t border-line pt-3" data-testid="map-legend" aria-label={"Фиксированная шкала: " + scale.unit}>
