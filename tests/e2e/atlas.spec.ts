@@ -77,6 +77,143 @@ test("share to all oils keeps the map legend, card and active control consistent
   await expectNoHorizontalOverflow(page);
 });
 
+test("sunflower 2025 exposes the allocation warning, real period and per-capita rank", async ({ page }, testInfo) => {
+  await page.getByLabel("Масло", { exact: true }).selectOption("sun");
+  await page.getByRole("button", { name: "тыс. т", exact: true }).click();
+  await page.getByLabel("Выбрать территорию").selectOption("Uttar Pradesh");
+  const notice = page.getByTestId("sunflower-allocation-notice");
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText("не подтверждено независимыми данными");
+  await expect(page.getByTestId("metric-value")).toHaveText("551");
+  await expect(page.getByRole("region", { name: "Выбранный показатель" })).toContainText("Масло-год 2024/25");
+  await notice.locator("summary").click();
+  await expect(notice).toContainText("550,5 тыс. т");
+  await expect(notice).toContainText("19-е место среди 36 территорий");
+  await expect(notice).toContainText("34,7%");
+  await expect(notice).toContainText("стоимости фасованного розничного рынка");
+  const [noticeBounds, mapBounds] = await Promise.all([notice.boundingBox(), page.locator(".india-map").boundingBox()]);
+  expect(noticeBounds!.y + noticeBounds!.height).toBeLessThanOrEqual(mapBounds!.y);
+  await expectNoHorizontalOverflow(page);
+  const directory = process.env.ATLAS_PREVIEW_DIR ?? resolve(process.cwd(), "test-results/previews");
+  await mkdir(directory, { recursive: true });
+  await page.screenshot({ path: resolve(directory, `${testInfo.project.name}-sunflower-2025.png`), fullPage: true });
+  await page.getByRole("button", { name: "Предыдущий год", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await page.getByRole("button", { name: "Следующий год", exact: true }).click();
+  await expect(notice).toBeVisible();
+  await page.getByLabel("Масло", { exact: true }).selectOption("mustard");
+  await expect(notice).toHaveCount(0);
+});
+
+test("oil kilograms use distinct map colours and a legend tied only to the selected territory", async ({ page, isMobile }, testInfo) => {
+  await page.getByLabel("Масло", { exact: true }).selectOption("sun");
+  const map = page.locator(".india-map");
+  const legend = page.getByTestId("map-legend");
+  const bins = legend.getByTestId("map-legend-bin");
+  const active = legend.locator('[data-testid="map-legend-bin"][data-active="true"]');
+  const caption = page.getByTestId("map-legend-selection");
+  const maharashtra = map.getByRole("button", { name: /^Махараштра:/ });
+  const andhraPradesh = map.getByRole("button", { name: /^Андхра-Прадеш:/ });
+  const fill = (element: Element) => getComputedStyle(element).fill;
+  const background = (element: Element) => getComputedStyle(element).backgroundColor;
+  const maharashtraSwatch = legend.locator('[data-testid="map-legend-bin"][data-step="4"]').getByTestId("map-legend-swatch");
+  const andhraSwatch = legend.locator('[data-testid="map-legend-bin"][data-step="6"]').getByTestId("map-legend-swatch");
+
+  await expect(bins).toHaveCount(9);
+  await expect(active).toHaveCount(0);
+  await expect(caption).toHaveCount(0);
+  await expect(bins.nth(4)).toHaveText("2 – < 3");
+  await expect(bins.nth(6)).toHaveText("4 – < 5");
+  await expect(bins.nth(8)).toHaveText("≥ 10");
+  const swatchColors = await legend.getByTestId("map-legend-swatch").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor));
+  expect(new Set(swatchColors).size, "All nine colours must survive the production build").toBe(9);
+  expect(swatchColors.every((color) => /^rgb\(\d+, \d+, \d+\)$/.test(color)), "Every swatch must be opaque").toBe(true);
+  await expect(maharashtra).toHaveAttribute("data-color-step", "4");
+  await expect(andhraPradesh).toHaveAttribute("data-color-step", "6");
+  // Map fills have a transition; compare their current colours on every attempt.
+  await expect.poll(async () => {
+    const [maharashtraColor, andhraColor, expectedMaharashtra, expectedAndhra] = await Promise.all([
+      maharashtra.evaluate(fill), andhraPradesh.evaluate(fill),
+      maharashtraSwatch.evaluate(background), andhraSwatch.evaluate(background),
+    ]);
+    return {
+      distinct: maharashtraColor !== andhraColor,
+      maharashtraMatchesLegend: maharashtraColor === expectedMaharashtra,
+      andhraMatchesLegend: andhraColor === expectedAndhra,
+    };
+  }).toEqual({ distinct: true, maharashtraMatchesLegend: true, andhraMatchesLegend: true });
+
+  await page.getByLabel("Выбрать территорию").selectOption("Maharashtra");
+  await expect(page.getByTestId("metric-value")).toHaveText("2,1");
+  await expect(caption).toHaveText("Махараштра: 2,1 кг/чел в год → 2 – < 3");
+  await expect(active).toHaveCount(1);
+  await expect(active).toHaveAttribute("data-step", "4");
+  await expect(active).toHaveAttribute("aria-current", "true");
+  await expectNoHorizontalOverflow(page);
+  const directory = process.env.ATLAS_PREVIEW_DIR ?? resolve(process.cwd(), "test-results/previews");
+  await mkdir(directory, { recursive: true });
+  await page.screenshot({ path: resolve(directory, `${testInfo.project.name}-sunflower-kg-maharashtra.png`), fullPage: true });
+
+  // Inspection changes the hover readout, but never the selected card or bin.
+  if (!isMobile) await andhraPradesh.hover();
+  await andhraPradesh.focus();
+  await expect(page.getByTestId("hover-info")).toContainText("Андхра-Прадеш");
+  await expect(page.getByTestId("map-title")).toHaveText("Махараштра");
+  await expect(page.getByTestId("metric-value")).toHaveText("2,1");
+  await expect(maharashtra).toHaveAttribute("aria-pressed", "true");
+  await expect(andhraPradesh).toHaveAttribute("aria-pressed", "false");
+  await expect(caption).toHaveText("Махараштра: 2,1 кг/чел в год → 2 – < 3");
+  await expect(active).toHaveAttribute("data-step", "4");
+
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Выбрать территорию")).toHaveValue("Andhra Pradesh");
+  await expect(page.getByTestId("metric-value")).toHaveText("4,1");
+  await expect(caption).toHaveText("Андхра-Прадеш: 4,1 кг/чел в год → 4 – < 5");
+  await expect(active).toHaveCount(1);
+  await expect(active).toHaveAttribute("data-step", "6");
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: resolve(directory, `${testInfo.project.name}-sunflower-kg-andhra-pradesh.png`), fullPage: true });
+
+  await page.getByRole("button", { name: "тыс. т", exact: true }).click();
+  await expect(bins).toHaveCount(7);
+  await expect(active).toHaveAttribute("data-step", "4");
+  await expect(caption).toContainText("тыс. т → 100 – < 250");
+  await page.getByRole("button", { name: "доля, %", exact: true }).click();
+  await expect(bins).toHaveCount(7);
+  await expect(caption).toContainText("% → 20 – < 35");
+  await page.getByLabel("Масло", { exact: true }).selectOption("all");
+  await expect(bins).toHaveCount(7);
+  await expect(page.getByRole("button", { name: "кг/чел.", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(caption).toContainText("кг/чел в год → 20 – < 25");
+  const historicalCaption = await caption.innerText();
+  await page.getByRole("slider", { name: "Год", exact: true }).press("End");
+  await expect(caption).not.toHaveText(historicalCaption, { useInnerText: true });
+  await page.getByLabel("Сценарий после 2025 года").selectOption("high");
+  await expect(active).toHaveAttribute("data-step", "6");
+  await expect(caption).toContainText("кг/чел в год → ≥ 30");
+
+  // Exercise an actual map value in the new upper bin, beyond the two examples.
+  await page.getByLabel("Масло", { exact: true }).selectOption("palm");
+  await expect(bins).toHaveCount(9);
+  await expect(andhraPradesh).toHaveAttribute("data-color-step", "8");
+  await expect(active).toHaveAttribute("data-step", "8");
+  await expect(caption).toContainText("кг/чел в год → ≥ 10");
+  await expect.poll(async () => {
+    const [mapColor, legendColor] = await Promise.all([
+      andhraPradesh.evaluate(fill), bins.nth(8).getByTestId("map-legend-swatch").evaluate(background),
+    ]);
+    return mapColor === legendColor;
+  }).toBe(true);
+
+  await page.getByLabel("Выбрать территорию").selectOption("");
+  await andhraPradesh.focus();
+  await expect(page.getByTestId("map-title")).toHaveText("Вся Индия");
+  await expect(caption).toHaveCount(0);
+  await expect(active).toHaveCount(0);
+  await expect(andhraPradesh).toHaveAttribute("aria-pressed", "false");
+  await expectNoHorizontalOverflow(page);
+});
+
 test("small territories retain a nonzero population with explicit units", async ({ page }) => {
   for (const id of ["Andaman and Nicobar", "Dadra and Nagar Haveli", "Daman and Diu", "Lakshadweep"]) {
     await page.getByLabel("Выбрать территорию").selectOption(id);
@@ -166,7 +303,7 @@ test("CSV download includes all territories, units and model provenance", async 
     expect(Number(column(row, "kg_per_person"))).toBeGreaterThan(0);
     expect(column(row, "value_status")).not.toBe("");
     expect(column(row, "source_ids")).not.toBe("");
-    expect(column(row, "model_version")).toContain("0.2.0");
+    expect(column(row, "model_version")).toContain("0.2.2");
   }
   const kerala = rows.find((row) => column(row, "territory_id") === "Kerala")!;
   expect(column(kerala, "confidence_kg")).toBe("modelled");

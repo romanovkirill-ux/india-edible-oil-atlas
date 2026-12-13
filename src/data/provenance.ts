@@ -110,6 +110,27 @@ export const SOURCES: readonly ProvenanceSource[] = [
     note: "Источник для административного соответствия. В текущей подложке Ладакх остаётся внутри Джамму и Кашмира, а Дадра и Нагархавели и Даман и Диу представлены раздельно.",
   },
   {
+    id: "cargill_sun_geography_2023",
+    title: "Cargill, 06.02.2023 — география потребления подсолнечного масла",
+    url: "https://www.cargill.co.in/en/2023/cargill-forays-into-south-india-with-its-edible-oil-portfolio",
+    status: "verified_scope",
+    note: "Прямое заявление производителя: на Юг приходится почти две трети национального потребления. Методика, точный период измерения и каналы не раскрыты; это ориентир проверки географии, не таблица тонн по штатам за 2025 год.",
+  },
+  {
+    id: "awl_sun_geography_2024",
+    title: "Adani Wilmar, 30.07.2024 — география рынка подсолнечного масла",
+    url: "https://www.awl.in/wp-content/uploads/2025/08/Earnings-Call-Transcript-Q1FY25.pdf",
+    status: "verified_scope",
+    note: "Расшифровка Q1 FY25, печатная стр. 12 / PDF 13: Юг и Запад вместе составляют 85% рынка. Метрика и каналы рынка не определены; это отдельное утверждение о категории, не собственная доля AWL и не прямой ряд тонн.",
+  },
+  {
+    id: "tkc_sun_retail_2026",
+    title: "The Knowledge Company, 2026 — фасованное подсолнечное масло в рознице",
+    url: "https://www.gefindia.com/pdf/investor-information/Industry%20Report%20-%20The%20Knowledge%20Company.pdf",
+    status: "verified_scope",
+    note: "Exhibit 4.7, стр. 54: оценка долей стоимости фасованного розничного рынка FY2026 — Юг 66%, Север 5%. Это другой период, охват и единица; доли стоимости нельзя подставлять в тонны общего потребления 2024/25.",
+  },
+  {
     id: "author_model",
     title: "Авторская модель атласа — семейства, интенсивность, IPF и сценарии",
     url: "https://github.com/romanovkirill-ux/india-edible-oil-atlas",
@@ -117,6 +138,8 @@ export const SOURCES: readonly ProvenanceSource[] = [
     note: "Общие семь корзин, интенсивности штатов, население между опорами, будущие темпы и доли масел заданы в коде. Балансовое равенство не является независимым подтверждением этих предпосылок.",
   },
 ];
+
+export const SUNFLOWER_ALLOCATION_WARNING = "Первое место Уттар-Прадеша по подсолнечному маслу в модели 2025 не подтверждено независимыми данными. Распределение по штатам требует калибровки.";
 
 export const MODEL_DISCLOSURES = [
   "Показатель базового слоя — национальная доступность масел и её модельное распределение; бытовые покупки, пищевое использование и исчезновение не считаются автоматически одним показателем.",
@@ -265,6 +288,13 @@ export function valueProvenance({ year, stateId = null, oil = "all", scenario = 
     limitations.push(`Семейство «${FAMILY_LABELS[state.family]}»: общий профиль корзины; итог штата задан населением и авторской интенсивностью.`);
     limitations.push("IPF согласует суммы со всей Индией; он не проверяет доли и рейтинг штата по независимым наблюдениям.");
     limitations.push(MODEL_DISCLOSURES[3]);
+    if (oil === "sun" && year === 2025) {
+      limitations.push(SUNFLOWER_ALLOCATION_WARNING);
+      limitations.push("Внешние рыночные оценки используются для проверки распределения. Их периоды и каналы отличаются; численные веса модели по ним пока не менялись.");
+      sourceIds.add("cargill_sun_geography_2023");
+      sourceIds.add("awl_sun_geography_2024");
+      sourceIds.add("tkc_sun_retail_2026");
+    }
   }
   if (forecast) {
     kind = "scenario";

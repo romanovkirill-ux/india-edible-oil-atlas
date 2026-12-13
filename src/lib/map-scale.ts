@@ -7,6 +7,8 @@ export type MapBin = {
   /** null is the open upper end of the last interval. */
   max: number | null;
   label: string;
+  /** Shared by the map fill and its legend swatch. */
+  color: string;
 };
 export type MapScale = {
   metric: MapMetric;
@@ -24,11 +26,22 @@ export type MapScale = {
  */
 const THRESHOLDS = {
   kgAll: [5, 10, 15, 20, 25, 30],
-  kgOil: [0.25, 0.5, 1, 2, 5, 10],
+  kgOil: [0.25, 0.5, 1, 2, 3, 4, 5, 10],
   ktAll: [50, 100, 250, 500, 1000, 2500],
   ktOil: [10, 25, 50, 100, 250, 500],
   share: [0.025, 0.05, 0.1, 0.2, 0.35, 0.5],
 } as const;
+
+// Keep the existing seven colours for every other scale. The nine-bin oil/kg
+// scale has its own sequential palette, so 2–3 and 4–5 are visibly distinct.
+// Colour is defined here once; consumers must use the bin's colour directly.
+const STANDARD_COLORS = [
+  "#efe8da", "#ead3bc", "#e2b494", "#d48a66", "#c25a38", "#9c3b24", "#5c2216",
+] as const;
+const OIL_KG_COLORS = [
+  "#efe8da", "#ead3bc", "#e2b494", "#d48a66", "#c96b46",
+  "#ad472d", "#87301e", "#652319", "#43150f",
+] as const;
 
 const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 const UNITS: Record<MapMetric, string> = {
@@ -46,6 +59,7 @@ export function getMapScale(metric: MapMetric, oil: OilId | "all"): MapScale {
     : effectiveMetric === "kt"
       ? oil === "all" ? THRESHOLDS.ktAll : THRESHOLDS.ktOil
       : oil === "all" ? THRESHOLDS.kgAll : THRESHOLDS.kgOil;
+  const colors = effectiveMetric === "kg" && oil !== "all" ? OIL_KG_COLORS : STANDARD_COLORS;
   const display = (value: number) => number.format(effectiveMetric === "share" ? value * 100 : value);
   const bins: MapBin[] = Array.from({ length: thresholds.length + 1 }, (_, step) => {
     const min = step === 0 ? 0 : thresholds[step - 1];
@@ -53,7 +67,7 @@ export function getMapScale(metric: MapMetric, oil: OilId | "all"): MapScale {
     const label = max === null
       ? `≥ ${display(min)}`
       : step === 0 ? `< ${display(max)}` : `${display(min)} – < ${display(max)}`;
-    return { step, min, max, label };
+    return { step, min, max, label, color: colors[step] };
   });
   return {
     metric: effectiveMetric,
@@ -62,7 +76,7 @@ export function getMapScale(metric: MapMetric, oil: OilId | "all"): MapScale {
     thresholds,
     bins,
     labels: bins.map((bin) => bin.label),
-    description: "Фиксированные интервалы: один цвет означает один диапазон значений при смене года или сценария.",
+    description: "Фиксированные интервалы для всех лет и сценариев выбранного показателя. Одинаковый цвет означает один диапазон, а не одинаковое потребление.",
   };
 }
 
