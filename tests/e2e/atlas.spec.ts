@@ -209,7 +209,15 @@ test("equal shares share a color and fixed bins expose growth between years", as
   const delhi = map.getByRole("button", { name: /^Дели:/ });
   const haryana = map.getByRole("button", { name: /^Харьяна:/ });
   const color = (element: Element) => getComputedStyle(element).fill;
-  expect(await delhi.evaluate(color)).toBe(await haryana.evaluate(color));
+  // Both territories may still be animating from different previous colors.
+  // Read both fills on every attempt instead of freezing an intermediate value.
+  await expect.poll(async () => {
+    const [delhiColor, haryanaColor] = await Promise.all([
+      delhi.evaluate(color),
+      haryana.evaluate(color),
+    ]);
+    return delhiColor === haryanaColor;
+  }, { message: "Equal shares converge to exactly the same computed fill" }).toBe(true);
   const step = (className: string | null) => Number(className?.match(/fill-step-(\d)/)?.[1]);
   expect(step(await delhi.getAttribute("class"))).toBe(step(await haryana.getAttribute("class")));
 
