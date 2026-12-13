@@ -1,0 +1,201 @@
+{
+  "schema_version": "1.0",
+  "project": "india-edible-oil-atlas",
+  "research_question": "Sunflower oil geography and whether Uttar Pradesh can be asserted as the largest consuming state in 2025",
+  "created_at_utc": "2026-12-13T14:07:30Z",
+  "status": "reviewed_for_scope; numerical_calibration_pending",
+  "conclusion": "No comparable national state-by-state 2025 sunflower-oil tonnage table was verified in this research branch. Southern concentration is supported; Uttar Pradesh's model rank is not independently validated.",
+  "sources": [
+    {
+      "id": "TKC_GEF_2026",
+      "issuer": "The Knowledge Company LLP; hosted by Gemini Edibles & Fats India",
+      "title": "Industry Report on Packaged Food (Edibles Oils & Specialty Fats) Market in India",
+      "raw_url": "https://www.gefindia.com/pdf/investor-information/Industry%20Report%20-%20The%20Knowledge%20Company.pdf",
+      "publication_date": "2026-08-19",
+      "period": "FY 2026",
+      "source_class": "Original commissioned industry estimate, issuer-hosted",
+      "locator": "Section 4.4; Exhibit 4.7; printed pp.53–54, PDF indices52–53",
+      "metric": "Packaged sunflower oil retail market value",
+      "unit": "Percent of India category value",
+      "national_market_inr_billion": 507.6,
+      "regional_shares_percent": {
+        "South": 66,
+        "West": 15,
+        "East": 14,
+        "North": 5
+      },
+      "state_shares_percent": {
+        "Tamil Nadu": 19,
+        "Karnataka": 15.2,
+        "Andhra Pradesh": 13.5,
+        "Telangana": 12.2,
+        "Maharashtra": 7,
+        "Odisha": 5.4,
+        "Kerala": 5.3,
+        "Chhattisgarh": 1.3,
+        "Rest of India": 21.1
+      },
+      "north_explicitly_includes_uttar_pradesh": true,
+      "limitations": [
+        "Value, not tonnes; packaged retail, not all channels; FY2026, not calendar2025.",
+        "Primary/secondary research cited; sample frame and fieldwork dates not disclosed in the consulted section.",
+        "Five listed southern states sum to65.2%, versus regional66.0%; reconcile before quantitative calibration.",
+        "State chart title says consumption share, but surrounding section and INR denominator define retail value."
+      ],
+      "use": "External regional plausibility check; separate market-value layer.",
+      "not_use": "Direct state-tonnage replacement or validation of UP2025 rank.",
+      "verified_by": [
+        "PDF text",
+        "Visual screenshot of PDF page54"
+      ],
+      "webrefs": [
+        "turn922904527view1",
+        "turn135287867view1",
+        "turn135287867view3"
+      ]
+    },
+    {
+      "id": "CARGILL_2023",
+      "issuer": "Cargill India",
+      "title": "Cargill forays into South India with its edible oil portfolio",
+      "raw_url": "https://www.cargill.co.in/en/2023/cargill-forays-into-south-india-with-its-edible-oil-portfolio",
+      "publication_date": "2023-02-06",
+      "period": "Contemporaneous claim; data reference period not specified",
+      "metric": "Southern share of national sunflower oil consumption",
+      "value": "Nearly two-thirds",
+      "scope": "Company market statement, distinct from its refinery capacity and brand sales.",
+      "limitations": [
+        "No numerical methodology, exact reference year, unit or channel breakdown.",
+        "Does not establish a2025 state ranking.",
+        "Gemini here is Cargill's brand; not Gemini Edibles & Fats/Freedom.",
+        "No.1 in the title concerns quality testing, not consumption ranking."
+      ],
+      "use": "Independent directional corroboration of southern concentration.",
+      "webrefs": [
+        "turn872543075search0",
+        "turn825029855view0"
+      ]
+    },
+    {
+      "id": "AWL_Q1FY25_CALL",
+      "issuer": "Adani Wilmar Limited",
+      "title": "Q1 FY25 Earnings Conference Call transcript",
+      "raw_url": "https://www.awl.in/wp-content/uploads/2025/08/Earnings-Call-Transcript-Q1FY25.pdf",
+      "publication_date": "2024-08-06",
+      "event_date": "2024-07-30",
+      "period": "Q1 FY25 call; market-share reference period not separately specified",
+      "locator": "Transcript printed p12/16; PDF page13, index12; CFO Shrikant Kanhere response",
+      "metric": "South plus West share of sunflower oil market",
+      "value_percent": 85,
+      "scope": "Management characterization of total category geography, separate from AWL's own share.",
+      "limitations": [
+        "Volume/value and channels unspecified.",
+        "Not an audited state consumption table.",
+        "URL upload folder2025 is not the event date."
+      ],
+      "use": "Directional check; no automatic conversion to state tonnes.",
+      "webrefs": [
+        "turn825029855view1",
+        "turn614008850view1"
+      ]
+    },
+    {
+      "id": "AWL_AR_FY25",
+      "issuer": "AWL Agri Business Limited",
+      "title": "Annual Report2024–25",
+      "raw_url": "https://www.awl.in/wp-content/uploads/2025/07/Annual-Report-2024-2025.pdf",
+      "publication_date": "2025",
+      "period": "FY2024–25",
+      "locator": "Printed p157, PDF p159",
+      "metric": "Company regional growth strategy",
+      "claim": "Sunflower expansion in South India; mustard expansion in rural Uttar Pradesh and Bihar.",
+      "limitations": [
+        "Company strategy and brand/category share; not total regional consumption.",
+        "PDF opening failed in web tool; primary-domain indexed passage was retrieved by search."
+      ],
+      "use": "Supporting qualitative evidence only.",
+      "webrefs": [
+        "turn872543075search6",
+        "turn872543075search5"
+      ]
+    },
+    {
+      "id": "USDA_FAS_IN9034",
+      "issuer": "USDA FAS New Delhi",
+      "title": "Oilseeds and Products Annual2019; GAIN IN9034",
+      "raw_url": "https://apps.fas.usda.gov/newgainapi/api/report/downloadreportbyfilename?filename=Oilseeds+and+Products+Annual_New+Delhi_India_4-15-2019.pdf",
+      "publication_date": "2019-04-16",
+      "period": "2019 report; MY2019/20 forecast context",
+      "locator": "PDF p19, index18, Regional Preference is still Paramount",
+      "metric": "Qualitative regional preferences",
+      "claim": "Sunflower, coconut and peanut oils widely consumed in southern India.",
+      "limitations": [
+        "No regional shares or comparable state tonnes.",
+        "National PSD balances have broader coverage than household purchases.",
+        "USDA staff assessment, not an Indian state survey."
+      ],
+      "use": "Longstanding geographic corroboration.",
+      "webrefs": [
+        "turn979077839view1",
+        "turn922904527view2"
+      ]
+    },
+    {
+      "id": "USDA_FAS_IN2026_0047",
+      "issuer": "USDA FAS New Delhi",
+      "title": "Oilseeds and Products Update; IN2026-0047",
+      "raw_url": "https://apps.fas.usda.gov/newgainapi/api/Report/DownloadReportByFileName?fileName=Oilseeds+and+Products+Update_New+Delhi_India_IN2026-0047.pdf",
+      "publication_date": "2026-09-03",
+      "period": "MY2026/27 forecast;2024/25 and2025/26 estimates",
+      "locator": "PDF p13, index12, consumption paragraph and Table13",
+      "metric": "Qualitative demand geography",
+      "claim": "Steady household and institutional sunflower demand concentrated in western and southern states ahead of festive season.",
+      "limitations": [
+        "No state distribution or regional percentages.",
+        "National figures in prose and Table13 do not reconcile; do not use numerical anchors without resolving source inconsistency.",
+        "This evidence is later than2025."
+      ],
+      "use": "Recent directional corroboration only.",
+      "webrefs": [
+        "turn922904527view0",
+        "turn539732563view4",
+        "turn614008850view0"
+      ]
+    }
+  ],
+  "excluded_or_pending": [
+    {
+      "issuer": "SEA / IVPA",
+      "finding": "Targeted official-domain searches did not yield a verified comparable2025 state-tonnage table in this branch; absence in this search is not proof of nonexistence."
+    },
+    {
+      "raw_url": "https://desagri.gov.in/wp-content/uploads/2026/08/5_Consumption-pattern_compressed.pdf",
+      "finding": "Official household consumption report lead passed to root; methodological validation delegated, not incorporated here."
+    },
+    {
+      "raw_url": "https://www.sebi.gov.in/sebi_data/attachdocs/apr-2023/1681881260338.PDF",
+      "finding": "Indexed70% southern demand claim; document identity/reference period not resolved; excluded."
+    },
+    {
+      "raw_url": "https://www.gleaf.in/news/gef-india-eyes-25-growth-in-turnover-in-fy25",
+      "finding": "Reposted company interview gives50% southern consumption in2024. Different unsupported denominator/reference period; excluded from calibration."
+    }
+  ],
+  "interpretation_rules": [
+    "Never substitute a company's share within a state for that state's share of India's consumption.",
+    "Never substitute refinery location, port imports or oilseed production for end consumption.",
+    "Keep market value, physical volume, household purchases and all-channel availability distinct.",
+    "A majority regional share does not by itself identify the leading individual state.",
+    "FY2026 market estimates cannot directly prove calendar2025 all-channel tonnage rankings.",
+    "Do not recalibrate the application from this registry without root's integrated evidence review."
+  ],
+  "next_drive_action": "Await root's integrated findings; then append a dated research event and CURRENT pointer. Do not overwrite historical manifest or change app/repository.",
+  "context_before_review": {
+    "document_id": "1aOJPUkb-gjTQrEAGVizzsn3A9veAlNhUlRv9gxLZufM",
+    "revision_id": "AHj4eMS2RuRrG-oYrRyX_tHq7m3u6oShNCk-t7YYmMjflWF8I03fVapD2jR4bnzgcU5nh1hANu0cZAsqM0tw5W2obCwIwp4GbBNb2tGH7ho",
+    "checked_at_utc": "2026-12-13 14:02:18 UTC",
+    "status": "private_preview_deployed; stage_2_pending",
+    "canonical_github_commit": "56c042873260e382d470576d1f1fd844f06f332a",
+    "new_empirical_tables_in_drive_found": false
+  }
+}

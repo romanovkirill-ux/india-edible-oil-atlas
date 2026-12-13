@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Download, Pause, Play, ChevronLeft, ChevronRight } from "lucide-react";
 import { IndiaMap } from "@/components/india-map";
 import { BasketChart, ScenarioChart } from "@/components/oil-chart";
+import { SunflowerAllocationNotice } from "@/components/sunflower-allocation-notice";
 import { basket, OILS, rankStates, SCENARIOS, slice, stateById, STATES, type OilId, type ScenarioId } from "@/data/model";
 import { MODEL_DISCLOSURES, SOURCES, valueProvenance } from "@/data/provenance";
 import { getMapScale, type MapMetric } from "@/lib/map-scale";
@@ -170,9 +171,9 @@ export function AtlasApp() {
           <section aria-label="Карта потребления" className="min-w-0 rounded-2xl border border-line bg-surface p-3 sm:p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-xs text-accent">{forecast ? "Авторский сценарий" : "Исторический модельный слой"}</p>
+                <p className="text-sm font-medium text-accent">{forecast ? "Авторский сценарий" : "Распределение модели · фактический рейтинг не установлен"}</p>
                 <h2 className="mt-1 text-2xl" data-testid="map-title">{placeName}</h2>
-                <p className="mt-1 text-sm text-muted">{oilName} · {year}</p>
+                <p className="mt-1 text-sm text-muted">{oilName} · {passport.periodLabel}</p>
               </div>
               <div className="min-w-0 max-w-full sm:w-56">
                 <label htmlFor="atlas-state" className="field-label">Выбрать территорию</label>
@@ -182,12 +183,13 @@ export function AtlasApp() {
                 </select>
               </div>
             </div>
+            {oil === "sun" && year === 2025 && <SunflowerAllocationNotice />}
             <div className="mt-3 min-h-10 rounded-lg bg-bg px-3 py-2 text-sm" data-testid="hover-info">
               {hover && hoverValue ? <><strong>{stateById(hover)?.ru}</strong> · {showValue(hoverValue[effectiveMetric], effectiveMetric)} {scale.unit}</> : "Выберите территорию на карте или в списке. Карта доступна с клавиатуры."}
             </div>
             <IndiaMap year={year} oil={oil} scenario={scenario} metric={effectiveMetric} selected={stateId} hover={hover} onSelect={(id) => { setStateId((current) => current === id ? null : id); setHover(null); }} onHover={setHover} />
             <div className="mt-2 border-t border-line pt-3" data-testid="map-legend" aria-label={"Фиксированная шкала: " + scale.unit}>
-              <p className="text-sm font-medium">Цвет: {scale.unit}</p>
+              <p className="text-sm font-medium">Цвет расчётной оценки: {scale.unit}</p>
               <div className="mt-2 grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-7">
                 {scale.bins.map((bin) => <div key={bin.step} className="min-w-0 text-xs tabular-nums"><span className={"mb-1 block h-3 rounded-sm bg-step-" + bin.step} /><span>{bin.label}</span></div>)}
               </div>
@@ -229,7 +231,7 @@ export function AtlasApp() {
             </section>
 
             <section className="rounded-2xl border border-line bg-surface p-4" aria-label="Рейтинг территорий">
-              <h2 className="text-xl">Первые десять территорий</h2>
+              <h2 className="text-xl">Первые десять по модели</h2>
               <p className="mt-1 text-xs leading-relaxed text-muted">{scale.unit} · {oilName.toLowerCase()}. Рейтинг модельный; близкие значения не доказывают различие реального спроса.</p>
               <ol className="mt-3 space-y-1">
                 {ranks.slice(0, 10).map((row) => <li key={row.id}>

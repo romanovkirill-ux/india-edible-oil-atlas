@@ -77,6 +77,34 @@ test("share to all oils keeps the map legend, card and active control consistent
   await expectNoHorizontalOverflow(page);
 });
 
+test("sunflower 2025 exposes the allocation warning, real period and per-capita rank", async ({ page }, testInfo) => {
+  await page.getByLabel("Масло", { exact: true }).selectOption("sun");
+  await page.getByRole("button", { name: "тыс. т", exact: true }).click();
+  await page.getByLabel("Выбрать территорию").selectOption("Uttar Pradesh");
+  const notice = page.getByTestId("sunflower-allocation-notice");
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText("не подтверждено независимыми данными");
+  await expect(page.getByTestId("metric-value")).toHaveText("551");
+  await expect(page.getByRole("region", { name: "Выбранный показатель" })).toContainText("Масло-год 2024/25");
+  await notice.locator("summary").click();
+  await expect(notice).toContainText("550,5 тыс. т");
+  await expect(notice).toContainText("19-е место среди 36 территорий");
+  await expect(notice).toContainText("34,7%");
+  await expect(notice).toContainText("стоимости фасованного розничного рынка");
+  const [noticeBounds, mapBounds] = await Promise.all([notice.boundingBox(), page.locator(".india-map").boundingBox()]);
+  expect(noticeBounds!.y + noticeBounds!.height).toBeLessThanOrEqual(mapBounds!.y);
+  await expectNoHorizontalOverflow(page);
+  const directory = process.env.ATLAS_PREVIEW_DIR ?? resolve(process.cwd(), "test-results/previews");
+  await mkdir(directory, { recursive: true });
+  await page.screenshot({ path: resolve(directory, `${testInfo.project.name}-sunflower-2025.png`), fullPage: true });
+  await page.getByRole("button", { name: "Предыдущий год", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await page.getByRole("button", { name: "Следующий год", exact: true }).click();
+  await expect(notice).toBeVisible();
+  await page.getByLabel("Масло", { exact: true }).selectOption("mustard");
+  await expect(notice).toHaveCount(0);
+});
+
 test("small territories retain a nonzero population with explicit units", async ({ page }) => {
   for (const id of ["Andaman and Nicobar", "Dadra and Nagar Haveli", "Daman and Diu", "Lakshadweep"]) {
     await page.getByLabel("Выбрать территорию").selectOption(id);
@@ -166,7 +194,7 @@ test("CSV download includes all territories, units and model provenance", async 
     expect(Number(column(row, "kg_per_person"))).toBeGreaterThan(0);
     expect(column(row, "value_status")).not.toBe("");
     expect(column(row, "source_ids")).not.toBe("");
-    expect(column(row, "model_version")).toContain("0.2.0");
+    expect(column(row, "model_version")).toContain("0.2.1");
   }
   const kerala = rows.find((row) => column(row, "territory_id") === "Kerala")!;
   expect(column(kerala, "confidence_kg")).toBe("modelled");
