@@ -1,471 +1,333 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Pause, Play } from "lucide-react";
+import { Download, Pause, Play, ChevronLeft, ChevronRight } from "lucide-react";
 import { IndiaMap } from "@/components/india-map";
 import { BasketChart, ScenarioChart } from "@/components/oil-chart";
-import {
-  basket,
-  OILS,
-  rankStates,
-  SCENARIOS,
-  slice,
-  stateById,
-  type OilId,
-  type ScenarioId,
-} from "@/data/model";
+import { SunflowerAllocationNotice } from "@/components/sunflower-allocation-notice";
+import { basket, OILS, rankStates, SCENARIOS, slice, stateById, STATES, type OilId, type ScenarioId } from "@/data/model";
+import { MODEL_DISCLOSURES, SOURCES, valueProvenance } from "@/data/provenance";
+import { getColorStep, getMapScale, type MapMetric } from "@/lib/map-scale";
+import { formatPopulation } from "@/lib/presentation";
+import { buildSliceCsv } from "@/lib/export";
 
-type Metric = "kg" | "kt" | "share";
-
-const nf1 = new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const nf1 = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
+const territories = [...STATES].sort((a, b) => a.ru.localeCompare(b.ru, "ru"));
+const sourceStatuses = {
+  verified_scope: "Проверен охват",
+  partially_verified: "Частично сверено",
+  reference_only: "Для следующего этапа",
+  unverified: "Требует сверки",
+  model_assumption: "Предположение модели",
+};
+const confidenceLabels = {
+  source_linked: "Национальный итог сверён",
+  modelled: "Модельное значение",
+  unverified: "Требует сверки с источником",
+};
 
-function kg(n: number) {
-  return nf1.format(n);
-}
-function kt(n: number) {
-  if (n < 10) return nf1.format(n);
-  return nf0.format(n);
-}
-function pct(n: number) {
-  return nf1.format(n * 100);
+function showValue(value: number, metric: MapMetric) {
+  return metric === "share" ? nf1.format(value * 100) : metric === "kt" && value >= 10 ? nf0.format(value) : nf1.format(value);
 }
 
 export function AtlasApp() {
   const [year, setYear] = useState(2025);
   const [oil, setOil] = useState<OilId | "all">("all");
   const [scenario, setScenario] = useState<ScenarioId>("sea");
-  const [metric, setMetric] = useState<Metric>("kg");
+  const [metric, setMetric] = useState<MapMetric>("kg");
   const [stateId, setStateId] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(800);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [chartRange, setChartRange] = useState<"forecast" | "all">("forecast");
+  const [includeHigh, setIncludeHigh] = useState(true);
 
   useEffect(() => {
-    if (!playing) return;
-    const id = window.setInterval(() => {
-      setYear((y) => {
-        if (y >= 2035) {
-          setPlaying(false);
-          return y;
-        }
-        return y + 1;
-      });
-    }, 160);
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => {
+      setReducedMotion(media.matches);
+      if (media.matches) setPlaying(false);
+    };
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!playing || reducedMotion) return;
+    const id = window.setInterval(() => setYear((value) => Math.min(2035, value + 1)), speed);
     return () => window.clearInterval(id);
-  }, [playing]);
+  }, [playing, reducedMotion, speed]);
 
-  const focusId = hover ?? stateId;
-  const place = focusId ? stateById(focusId) : null;
+  useEffect(() => {
+    if (year === 2035) setPlaying(false);
+  }, [year]);
+
+  const scale = getMapScale(metric, oil);
+  const effectiveMetric = scale.metric;
+  const place = stateId ? stateById(stateId) : null;
+  const placeName = place?.ru ?? "Вся Индия";
+  const oilName = oil === "all" ? "Все масла" : OILS.find((item) => item.id === oil)!.ru;
   const here = slice(scenario, year, stateId, oil);
-  const india = slice(scenario, year, null, "all");
-  const activeSc = SCENARIOS.find((s) => s.id === scenario)!;
-  const ranks = rankStates(scenario, year, oil, metric === "share" && oil === "all" ? "kg" : metric);
+  const selectedStep = stateId ? getColorStep(here[effectiveMetric], scale) : null;
+  const selectedBin = selectedStep === null ? null : scale.bins[selectedStep];
+  const activeSc = SCENARIOS.find((item) => item.id === scenario)!;
+  const ranks = rankStates(scenario, year, oil, effectiveMetric);
   const mix = basket(scenario, year, stateId);
-  const forecast = year >= 2026;
+  const passport = valueProvenance({ year, oil, scenario, stateId, metric: effectiveMetric });
+  const forecast = year > 2025;
+  const hoverValue = hover ? slice(scenario, year, hover, oil) : null;
 
-  function play() {
-    if (playing) {
-      setPlaying(false);
-      return;
-    }
+  function selectYear(value: number) {
+    setPlaying(false);
+    setYear(Math.max(1947, Math.min(2035, value)));
+  }
+  function selectOil(value: OilId | "all") {
+    setOil(value);
+    if (value === "all" && metric === "share") setMetric("kg");
+  }
+  function selectScenario(value: ScenarioId) {
+    setScenario(value);
+    if (value === "high") setIncludeHigh(true);
+  }
+  function togglePlayback() {
+    if (playing) return setPlaying(false);
+    if (reducedMotion) return;
     if (year >= 2035) setYear(1947);
     setPlaying(true);
+  }
+  function exportSlice() {
+    const blob = new Blob(["\uFEFF", buildSliceCsv({ year, oil, scenario })], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "india-oils-" + year + "-" + oil + "-" + scenario + ".csv";
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   return (
     <main className="min-h-screen bg-bg text-ink">
       <div className="h-1 bg-accent" />
       <header className="border-b border-line">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5 sm:py-7">
-          <p className="text-xs font-medium tracking-[0.18em] text-accent uppercase">
-            Индия · 1947—2035
-          </p>
+        <div className="mx-auto max-w-6xl px-4 py-5 sm:py-7">
+          <p className="mb-2 text-xs font-medium tracking-[0.16em] text-accent uppercase">Индия · 1947—2035</p>
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <h1 className="font-display text-4xl leading-none text-ink sm:text-5xl">Тел</h1>
-            <p className="max-w-xl text-sm leading-relaxed text-muted">
-              Растительные масла по штатам. История до 2025 года общая. Дальше карта идёт
-              по выбранному прогнозу.
-            </p>
+            <h1 className="text-3xl leading-tight sm:text-4xl">Тел · Атлас растительных масел</h1>
+            <a className="text-sm text-accent underline underline-offset-4" href="#sources" onClick={(event) => {
+              event.preventDefault();
+              document.getElementById("sources")?.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth" });
+            }}>Методика и источники</a>
           </div>
+          <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted">
+            Национальная доступность масел, её модельное распределение по территориям и авторские сценарии.
+            Все значения по штатам — реконструкция; индивидуальная калибровка ещё предстоит.
+          </p>
         </div>
       </header>
 
-      <div className="mx-auto grid min-w-0 max-w-6xl gap-4 px-4 py-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-        <section className="order-2 min-w-0 rounded-2xl border border-line bg-surface p-3 lg:order-1 sm:p-4">
-          <div className="mb-2 flex items-baseline justify-between gap-3">
-            <h2 className="font-display text-2xl">
-              {place ? place.ru : "Вся Индия"}
-            </h2>
-            <p className="text-right text-sm tabular-nums text-muted">
-              {year}
-              {forecast ? " · прогноз" : " · история"}
-            </p>
+      <div className="mx-auto max-w-6xl px-4 py-4">
+        <section aria-label="Параметры карты" className="rounded-2xl border border-line bg-surface p-4">
+          <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr]">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="atlas-year" className="text-sm font-medium">Год модели <strong className="ml-1 text-xl tabular-nums" data-testid="selected-year">{year}</strong></label>
+                <div className="flex items-center gap-1">
+                  <button type="button" className="icon-btn" aria-label="Предыдущий год" disabled={year === 1947} onClick={() => selectYear(year - 1)}><ChevronLeft size={18} /></button>
+                  <button type="button" className="icon-btn" aria-label={playing ? "Остановить воспроизведение" : "Воспроизвести годы"} disabled={reducedMotion} title={reducedMotion ? "Включён режим уменьшения анимации: используйте шаг по годам" : "Воспроизведение"} onClick={togglePlayback}>
+                    {playing ? <Pause size={17} /> : <Play size={17} />}
+                  </button>
+                  <button type="button" className="icon-btn" aria-label="Следующий год" disabled={year === 2035} onClick={() => selectYear(year + 1)}><ChevronRight size={18} /></button>
+                </div>
+              </div>
+              <input id="atlas-year" type="range" min={1947} max={2035} value={year} aria-label="Год" onChange={(event) => selectYear(Number(event.target.value))} />
+              <div className="flex items-center justify-between text-xs text-muted">
+                <span>1947</span>
+                <label>Шаг <select aria-label="Скорость воспроизведения" value={speed} onChange={(event) => setSpeed(Number(event.target.value))} className="rounded border border-line bg-surface px-1 py-1"><option value={350}>0,35 с</option><option value={800}>0,8 с</option><option value={1500}>1,5 с</option></select></label>
+                <span>2035</span>
+              </div>
+            </div>
+            <div>
+              <label className="field-label" htmlFor="atlas-oil">Масло</label>
+              <select id="atlas-oil" className="field-select" value={oil} onChange={(event) => selectOil(event.target.value as OilId | "all")}>
+                <option value="all">Все масла</option>
+                {OILS.map((item) => <option key={item.id} value={item.id}>{item.ru}</option>)}
+              </select>
+              <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Показатель карты">
+                <MetricButton active={effectiveMetric === "kg"} onClick={() => setMetric("kg")}>кг/чел.</MetricButton>
+                <MetricButton active={effectiveMetric === "kt"} onClick={() => setMetric("kt")}>тыс. т</MetricButton>
+                <MetricButton active={effectiveMetric === "share"} disabled={oil === "all"} onClick={() => setMetric("share")}>доля, %</MetricButton>
+              </div>
+            </div>
+            <div>
+              <label className="field-label" htmlFor="atlas-scenario">Сценарий после 2025 года</label>
+              <select id="atlas-scenario" className="field-select" value={scenario} onChange={(event) => selectScenario(event.target.value as ScenarioId)}>
+                {SCENARIOS.map((item) => <option key={item.id} value={item.id}>{item.ru}</option>)}
+              </select>
+              <p className="mt-2 text-xs leading-relaxed text-muted">{forecast ? activeSc.hint : "До 2025 года история одинакова для всех сценариев."}</p>
+            </div>
           </div>
-          <p className="mb-3 text-sm leading-relaxed text-muted">
-            {place
-              ? place.note
-              : "Сумма штатов сведена к национальному контрольному итогу. Наведите на штат или выберите его."}
-          </p>
-          <IndiaMap
-            year={year}
-            oil={oil}
-            scenario={scenario}
-            metric={metric === "share" && oil === "all" ? "kg" : metric}
-            selected={stateId}
-            hover={hover}
-            onSelect={(id) => setStateId((cur) => (cur === id ? null : id))}
-            onHover={setHover}
-          />
-          <div className="mt-2 flex items-center gap-2 text-xs text-muted">
-            <span>меньше</span>
-            <span className="flex h-2 flex-1 overflow-hidden rounded-full">
-              <span className="h-full flex-1 bg-step-0" />
-              <span className="h-full flex-1 bg-step-1" />
-              <span className="h-full flex-1 bg-step-2" />
-              <span className="h-full flex-1 bg-step-3" />
-              <span className="h-full flex-1 bg-step-4" />
-              <span className="h-full flex-1 bg-step-5" />
-              <span className="h-full flex-1 bg-step-6" />
-            </span>
-            <span>больше</span>
-          </div>
-          <p className="mt-1 text-xs text-muted">
-            Цвет — {metric === "kt" ? "тысячи тонн" : metric === "share" ? "доля масла в корзине штата" : "кг на человека в год"}
-            {oil === "all" ? ", все масла" : `, ${OILS.find((o) => o.id === oil)?.ru.toLowerCase()}`}.
-            Крошечные территории увеличены кружком.
-          </p>
         </section>
 
-        <aside className="order-1 flex min-w-0 flex-col gap-3 lg:order-2">
-          <div className="rounded-2xl border border-line bg-surface p-4">
-            <div className="flex items-center justify-between gap-3">
+        <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
+          <section aria-label="Карта потребления" className="min-w-0 rounded-2xl border border-line bg-surface p-3 sm:p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-xs tracking-wide text-muted uppercase">Год</p>
-                <p className="font-display text-4xl tabular-nums leading-none">{year}</p>
+                <p className="text-sm font-medium text-accent">{forecast ? "Авторский сценарий" : "Распределение модели · фактический рейтинг не установлен"}</p>
+                <h2 className="mt-1 text-2xl" data-testid="map-title">{placeName}</h2>
+                <p className="mt-1 text-sm text-muted">{oilName} · {passport.periodLabel}</p>
               </div>
-              <button
-                type="button"
-                onClick={play}
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-accent-ink"
-              >
-                {playing ? <Pause size={16} /> : <Play size={16} />}
-                {playing ? "Пауза" : "Пуск"}
-              </button>
+              <div className="min-w-0 max-w-full sm:w-56">
+                <label htmlFor="atlas-state" className="field-label">Выбрать территорию</label>
+                <select id="atlas-state" className="field-select" value={stateId ?? ""} onChange={(event) => { setStateId(event.target.value || null); setHover(null); }}>
+                  <option value="">Вся Индия</option>
+                  {territories.map((item) => <option key={item.id} value={item.id}>{item.ru}</option>)}
+                </select>
+              </div>
             </div>
-            <input
-              type="range"
-              min={1947}
-              max={2035}
-              value={year}
-              aria-label="Год"
-              onChange={(e) => {
-                setPlaying(false);
-                setYear(Number(e.target.value));
-              }}
-            />
-            <p className="text-xs leading-relaxed text-muted">
-              До 2025 сценарий не меняет карту. Сдвиньте ползунок дальше — или проведите по графику.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-line bg-surface p-4">
-            <p className="mb-2 text-xs tracking-wide text-muted uppercase">Масло</p>
-            <div className="flex w-full min-w-0 gap-2 overflow-x-auto pb-1">
-              <Chip on={oil === "all"} onClick={() => setOil("all")}>
-                Все
-              </Chip>
-              {OILS.map((o) => (
-                <Chip key={o.id} on={oil === o.id} onClick={() => setOil(o.id)}>
-                  <i
-                    className="mr-1.5 inline-block h-2 w-2 rounded-full"
-                    style={{ background: `var(--color-oil-${o.id})` }}
-                  />
-                  {o.ru}
-                </Chip>
-              ))}
+            {oil === "sun" && year === 2025 && <SunflowerAllocationNotice />}
+            <div className="mt-3 min-h-10 rounded-lg bg-bg px-3 py-2 text-sm" data-testid="hover-info">
+              {hover && hoverValue ? <><strong>{stateById(hover)?.ru}</strong> · {showValue(hoverValue[effectiveMetric], effectiveMetric)} {scale.unit}</> : "Выберите территорию на карте или в списке. Карта доступна с клавиатуры."}
             </div>
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              <MetricBtn on={metric === "kg"} onClick={() => setMetric("kg")} label="кг/чел" />
-              <MetricBtn on={metric === "kt"} onClick={() => setMetric("kt")} label="тыс. т" />
-              <MetricBtn
-                on={metric === "share"}
-                onClick={() => setMetric("share")}
-                label="доля"
-                disabled={oil === "all"}
-              />
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-line bg-surface p-4">
-            <p className="mb-2 text-xs tracking-wide text-muted uppercase">Прогноз</p>
-            <div className="flex flex-col gap-2">
-              {SCENARIOS.map((sc) => (
-                <button
-                  key={sc.id}
-                  type="button"
-                  onClick={() => setScenario(sc.id)}
-                  className={`min-h-11 rounded-xl border px-3 py-2 text-left ${
-                    scenario === sc.id
-                      ? "border-accent bg-accent text-accent-ink"
-                      : "border-line bg-bg text-ink"
-                  }`}
-                >
-                  <span className="block text-sm font-medium">{sc.ru}</span>
-                  <span
-                    className={`mt-0.5 block text-xs leading-snug ${
-                      scenario === sc.id ? "text-accent-ink" : "text-muted"
-                    }`}
+            <IndiaMap year={year} oil={oil} scenario={scenario} metric={effectiveMetric} selected={stateId} hover={hover} onSelect={(id) => { setStateId((current) => current === id ? null : id); setHover(null); }} onHover={setHover} />
+            <div className="mt-2 border-t border-line pt-3" data-testid="map-legend" aria-label={"Фиксированная шкала: " + scale.unit}>
+              <p className="text-sm font-medium">Цвет расчётной оценки: {scale.unit}</p>
+              <div className={"mt-2 grid gap-2 " + (scale.bins.length === 9 ? "grid-cols-3" : "grid-cols-4 sm:grid-cols-7")}>
+                {scale.bins.map((bin) => (
+                  <div
+                    key={bin.step}
+                    className="map-legend-bin min-w-0 text-xs tabular-nums"
+                    data-testid="map-legend-bin"
+                    data-step={bin.step}
+                    data-active={selectedStep === bin.step ? "true" : "false"}
+                    aria-current={selectedStep === bin.step ? "true" : undefined}
                   >
-                    {sc.hint}
-                  </span>
-                </button>
-              ))}
-            </div>
-            {activeSc.warn && (
-              <p className="mt-3 text-xs leading-relaxed text-accent">
-                Этот путь — отметка, насколько цифра расходится с SEA, DFPD и OECD–FAO. Это не базовый прогноз.
-              </p>
-            )}
-          </div>
-
-          <div className="rounded-2xl border border-line bg-surface p-4">
-            <div className="flex items-end justify-between gap-2">
-              <div>
-                <p className="text-xs tracking-wide text-muted uppercase">
-                  {stateId ? stateById(stateId)?.ru : "Индия"} · {oil === "all" ? "все масла" : OILS.find((o) => o.id === oil)?.ru}
+                    <span
+                      className="mb-1 block h-3 rounded-sm"
+                      style={{ background: bin.color }}
+                      data-testid="map-legend-swatch"
+                      aria-hidden="true"
+                    />
+                    <span>{bin.label}</span>
+                  </div>
+                ))}
+              </div>
+              {selectedBin && (
+                <p className="mt-2 text-sm tabular-nums" data-testid="map-legend-selection" aria-live="polite" aria-atomic="true">
+                  <strong>{placeName}:</strong> {showValue(here[effectiveMetric], effectiveMetric)} {scale.unit} → {selectedBin.label}
                 </p>
-                <p className="font-display text-4xl tabular-nums leading-none">{kg(here.kg)}</p>
-                <p className="text-sm text-muted">кг на человека в год</p>
+              )}
+              <p className="mt-2 text-xs leading-relaxed text-muted">{scale.description}</p>
+            </div>
+            <details className="mt-3 text-xs leading-relaxed text-muted">
+              <summary className="cursor-pointer">Границы и малые территории</summary>
+              <p className="mt-2">Наследованная подложка: Ладакх включён в Джамму и Кашмир; Дадра и Нагархавели и Даман и Диу показаны раздельно. История пересчитана на эти единицы. Малые территории выделены маркерами, вынесенные маркеры соединены с контурами.</p>
+            </details>
+          </section>
+
+          <aside className="flex min-w-0 flex-col gap-4">
+            <section aria-label="Выбранный показатель" className="rounded-2xl border border-line bg-surface p-4">
+              <p className="text-xs leading-relaxed text-accent" data-testid="value-status">{passport.label}</p>
+              <p className="mt-1 text-xs font-medium text-muted" data-testid="value-confidence">{confidenceLabels[passport.confidence]}</p>
+              <h2 className="mt-2 text-xl">{placeName}</h2>
+              <p className="mt-1 text-xs text-muted">{oilName} · {passport.periodLabel}</p>
+              <p className="mt-4 text-4xl leading-none tabular-nums" data-testid="metric-value">{showValue(here[effectiveMetric], effectiveMetric)}</p>
+              <p className="mt-1 text-sm text-muted" data-testid="metric-unit">{scale.unit}</p>
+              <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-line pt-3 text-sm">
+                <dt className="text-muted">Объём</dt><dd className="text-right tabular-nums">{showValue(here.kt, "kt")} тыс. т</dd>
+                <dt className="text-muted">На человека</dt><dd className="text-right tabular-nums">{showValue(here.kg, "kg")} кг/год</dd>
+                <dt className="text-muted">Население</dt><dd className="text-right tabular-nums" data-testid="population">{formatPopulation(here.popM)}</dd>
+                {oil !== "all" && <><dt className="text-muted">Доля в корзине</dt><dd className="text-right tabular-nums">{showValue(here.share, "share")}%</dd></>}
+              </dl>
+              <div className="mt-4 flex h-3 overflow-hidden rounded-full" aria-label="Состав корзины">
+                {mix.map((item) => <span key={item.id} style={{ width: item.share * 100 + "%", background: "var(--color-oil-" + item.id + ")" }} title={item.ru + ": " + showValue(item.share, "share") + "%"} />)}
               </div>
-              <div className="text-right text-sm tabular-nums">
-                <p>{kt(here.kt)} тыс. т</p>
-                <p className="text-muted">{pct(oil === "all" ? 1 : here.share)}% корзины</p>
-                <p className="text-muted">{nf0.format(here.popM)} млн чел.</p>
-              </div>
-            </div>
-            <div className="mt-3 flex h-3 overflow-hidden rounded-full">
-              {mix.map((m) => (
-                <span
-                  key={m.id}
-                  style={{ width: `${m.share * 100}%`, background: `var(--color-oil-${m.id})` }}
-                  title={`${m.ru} ${pct(m.share)}%`}
-                />
-              ))}
-            </div>
-            {stateId && (
-              <button
-                type="button"
-                className="mt-3 text-sm text-accent"
-                onClick={() => setStateId(null)}
-              >
-                Показать всю Индию
-              </button>
-            )}
-            <p className="mt-3 text-xs text-muted">
-              Индия в этом году, все масла: {kg(india.kg)} кг/чел · {kt(india.kt)} тыс. т
-            </p>
-          </div>
-        </aside>
-      </div>
+              <details className="mt-4 border-t border-line pt-3 text-xs leading-relaxed">
+                <summary className="cursor-pointer font-medium">Как получено значение</summary>
+                {passport.familyLabel && <p className="mt-2">Региональный шаблон: {passport.familyLabel}. Он общий для нескольких территорий.</p>}
+                <ul className="mt-2 list-disc space-y-2 pl-4 text-muted">{passport.limitations.map((text) => <li key={text}>{text}</li>)}</ul>
+                <ul className="mt-3 space-y-2">{passport.sourceIds.map((id) => {
+                  const source = SOURCES.find((item) => item.id === id);
+                  return source ? <li key={id}>{source.url ? <a href={source.url} target="_blank" rel="noreferrer" className="text-accent underline">{source.title}</a> : <span>{source.title} — требуется сверка</span>}</li> : null;
+                })}</ul>
+              </details>
+              <button type="button" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm" onClick={exportSlice}><Download size={16} /> Скачать срез по территориям</button>
+            </section>
 
-      <div className="mx-auto grid min-w-0 max-w-6xl gap-4 px-4 pb-6 lg:grid-cols-2">
-        <section className="min-w-0 rounded-2xl border border-line bg-surface p-4">
-          <h2 className="font-display text-2xl">Корзина</h2>
-          <p className="mb-2 text-sm text-muted">
-            Кг на человека, {activeSc.ru}. Тусклые слои — невыбранные масла.
-          </p>
-          <BasketChart scenario={scenario} oil={oil} stateId={stateId} year={year} onYear={setYear} />
-          <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-            {OILS.map((o) => (
-              <li key={o.id} className="inline-flex items-center gap-1">
-                <i className="inline-block h-2 w-2 rounded-full" style={{ background: `var(--color-oil-${o.id})` }} />
-                {o.ru}
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="min-w-0 rounded-2xl border border-line bg-surface p-4">
-          <h2 className="font-display text-2xl">Развилка сценариев</h2>
-          <p className="mb-2 text-sm text-muted">
-            Одна история до 2025-го, дальше пять путей. Линия — кг выбранного ряда.
-          </p>
-          <ScenarioChart scenario={scenario} oil={oil} stateId={stateId} year={year} onYear={setYear} />
-          <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-            {SCENARIOS.map((sc) => (
-              <li key={sc.id}>
-                <button type="button" className="inline-flex items-center gap-1" onClick={() => setScenario(sc.id)}>
-                  <i className="inline-block h-2 w-3" style={{ background: `var(--color-sc-${sc.id})` }} />
-                  {sc.ru}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-
-      <div className="mx-auto grid min-w-0 max-w-6xl gap-4 px-4 pb-10 lg:grid-cols-2">
-        <section className="min-w-0 rounded-2xl border border-line bg-surface p-4">
-          <h2 className="mb-3 font-display text-2xl">Штаты в этом году</h2>
-          <ol className="flex flex-col">
-            {ranks.slice(0, 10).map((row, i) => (
-              <li key={row.id}>
-                <button
-                  type="button"
-                  onClick={() => setStateId(row.id)}
-                  className="flex min-h-11 w-full items-center gap-3 border-t border-line text-left"
-                >
-                  <span className="w-6 tabular-nums text-muted">{i + 1}</span>
-                  <span className="flex-1 text-sm">{row.ru}</span>
-                  <span className="text-sm tabular-nums">
-                    {metric === "kt" ? `${kt(row.kt)} тыс. т` : metric === "share" && oil !== "all" ? `${pct(row.share)}%` : `${kg(row.kg)} кг`}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className="min-w-0 rounded-2xl border border-line bg-surface p-4">
-          <h2 className="mb-3 font-display text-2xl">2035, пять путей</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs text-muted">
-                <tr>
-                  <th className="py-2 font-medium">Сценарий</th>
-                  <th className="py-2 font-medium">кг/чел</th>
-                  <th className="py-2 font-medium">тыс. т</th>
-                </tr>
-              </thead>
-              <tbody>
-                {SCENARIOS.map((sc) => {
-                  const s = slice(sc.id, 2035, stateId, oil);
-                  const on = sc.id === scenario;
-                  return (
-                    <tr key={sc.id} className={on ? "text-ink" : "text-muted"}>
-                      <td className="py-2">
-                        <button type="button" className="text-left" onClick={() => setScenario(sc.id)}>
-                          {sc.ru}
-                        </button>
-                      </td>
-                      <td className="py-2 tabular-nums">{kg(s.kg)}</td>
-                      <td className="py-2 tabular-nums">{kt(s.kt)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-muted">
-            Объём в тоннах растёт и от людей, и от килограммов. Население здесь — реконструкция по современным границам.
-          </p>
-        </section>
-      </div>
-
-      <section id="method" className="border-t border-line">
-        <div className="mx-auto max-w-6xl px-4 py-8">
-          <h2 className="font-display text-3xl">Как собраны числа</h2>
-          <div className="mt-4 grid gap-6 text-sm leading-relaxed text-muted lg:grid-cols-2">
-            <div className="flex flex-col gap-3">
-              <p>
-                Это не официальная статистика «килограмм по штату и маслу за каждый год с независимости».
-                Такой панели не существует. Атлас — реконструкция с честными швами.
-              </p>
-              <p>
-                <span className="text-ink">Национальный итог</span> в миллионах тонн с 2014 года повторяет
-                таблицу availability/consumption DFPD (масло-год). 2001/02 и 2008/09 — SEA, Globoil 2023.
-                До этого — форма ряда Economic Survey (кг съедобного масла плюс ванаспати), посаженная на
-                физические тонны, чтобы штаты сходились в один итог.
-              </p>
-              <p>
-                Economic Survey даёт более высокие кг на человека, чем тонны DFPD, делённые на население
-                ООН/переписи. Разница — в знаменателе и в том, что ванаспати в Survey показан отдельно, а
-                сырьё для него в маслах уже сидит. Атлас не складывает их дважды: ванаспати внутри пальмы,
-                сои и прочих, как в таблицах SEA.
-              </p>
-              <p>
-                <span className="text-ink">Доли масел</span> опираются на Globoil (2001/02, 2008/09, 2021/22)
-                и на сдвиг 2011/12–2024/25 из Economic Times: пальма с 38,9% к 31,8%, соя с 15,6% к 24,7%,
-                подсолнечное примерно с 6% к 11,6%. Категорию «рисовые отруби и прочие» SEA атлас разбирает
-                на кокос, отруби, кунжут и остаток — это уже оценка, не строка отчёта.
-              </p>
-            </div>
-            <div className="flex flex-col gap-3">
-              <p>
-                <span className="text-ink">Штаты</span> получены методом IPF: национальные тонны по маслам и
-                население штата × интенсивность держат поля таблицы, а кухня (горчичный север, кокосовая
-                Керала, арахисовый Гуджарат, соевый центр, рафинированный юг) задаёт стартовые веса.
-                Границы — современные. Телангана, Уттаракханд, Джаркханд и Чхаттисгарх отделены и в 1947-м.
-                Ладакх на подложке ещё внутри Джамму и Кашмира. Дадра и Даман показаны раздельно.
-              </p>
-              <p>
-                <span className="text-ink">OECD–FAO</span> пишет о пищевом использовании около 12,7 кг к 2034-му
-                со своей базы ~10 кг. Это другой счёт, не availability DFPD (~20 кг). Сценарий переносит
-                направление их outlook (медленный рост, меньше импортной пальмы, больше отечественного жмыха),
-                а не обрушивает карту вдвое.
-              </p>
-              <p>
-                <span className="text-ink">Высокий спрос</span> доводит душевое потребление до 40,3 кг к 2031-му,
-                как во вторичном пересказе исследования NITI. Ни Economic Survey, ни USDA, ни OECD–FAO такой
-                скачок не рисуют. Кнопка есть, чтобы масштаб расхождения был виден.
-              </p>
-              <p>
-                Тысяча отдельных статей для этой панели не читалась и не притворяется прочитанной. Опора —
-                системы, которые эти статьи обычно цитируют: Economic Survey, DFPD, SEA, NSS/HCES, перепись,
-                FAO/OECD outlook, ICMR-NIN, NMEO. Менять веса кухни можно в модели, не ломая национальные якоря.
-              </p>
-            </div>
-          </div>
+            <section className="rounded-2xl border border-line bg-surface p-4" aria-label="Рейтинг территорий">
+              <h2 className="text-xl">Первые десять по модели</h2>
+              <p className="mt-1 text-xs leading-relaxed text-muted">{scale.unit} · {oilName.toLowerCase()}. Рейтинг модельный; близкие значения не доказывают различие реального спроса.</p>
+              <ol className="mt-3 space-y-1">
+                {ranks.slice(0, 10).map((row) => <li key={row.id}>
+                  <button type="button" className={"flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm " + (stateId === row.id ? "bg-bg font-medium" : "hover:bg-bg")} onClick={() => { setStateId(row.id); setHover(null); }}>
+                    <span><span className="mr-2 text-xs text-muted">{row.rank}</span>{row.ru}</span>
+                    <span className="shrink-0 tabular-nums">{showValue(row[effectiveMetric], effectiveMetric)}</span>
+                  </button>
+                </li>)}
+              </ol>
+              <p className="mt-2 text-xs text-muted">Все 36 территорий доступны в списке над картой.</p>
+            </section>
+          </aside>
         </div>
-      </section>
+
+        <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-2">
+          <section className="min-w-0 rounded-2xl border border-line bg-surface p-4">
+            <h2 className="text-2xl">Корзина · {placeName}</h2>
+            <p className="mb-2 mt-1 text-sm text-muted">Все масла, кг/чел. · {activeSc.ru}</p>
+            <BasketChart scenario={scenario} oil={oil} stateId={stateId} year={year} onYear={selectYear} />
+            <p className="mt-2 text-xs leading-relaxed text-muted">Штриховка — сценарий с 2026 года. Шкала фиксирована для территории и учитывает высокий спрос. Выбранное масло выделено цветом.</p>
+            <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-2 text-xs text-muted">
+              {OILS.map((item) => <li key={item.id}><button type="button" className="inline-flex min-h-8 items-center gap-1" aria-pressed={oil === item.id} onClick={() => selectOil(item.id)}><i className="inline-block h-2 w-2 rounded-full" style={{ background: "var(--color-oil-" + item.id + ")" }} />{item.ru}</button></li>)}
+            </ul>
+          </section>
+          <section className="min-w-0 rounded-2xl border border-line bg-surface p-4">
+            <h2 className="text-2xl">Сценарии · {placeName}</h2>
+            <p className="mt-1 text-sm text-muted">{oilName} · кг/чел.</p>
+            <div className="my-3 flex flex-wrap items-center gap-2">
+              <MetricButton active={chartRange === "forecast"} onClick={() => setChartRange("forecast")}>2025–2035</MetricButton>
+              <MetricButton active={chartRange === "all"} onClick={() => setChartRange("all")}>Вся история</MetricButton>
+              <label className="ml-1 inline-flex min-h-10 items-center gap-2 text-xs"><input type="checkbox" checked={includeHigh} disabled={scenario === "high"} onChange={(event) => setIncludeHigh(event.target.checked)} /> Высокий спрос</label>
+            </div>
+            <ScenarioChart scenario={scenario} oil={oil} stateId={stateId} year={year} onYear={selectYear} range={chartRange} includeHigh={includeHigh} />
+            <p className="mt-2 text-xs leading-relaxed text-muted">{chartRange === "forecast" ? "Увеличенный прогнозный период 2025–2035." : "Общая история до 2025 года и последующие сценарные ветви."} Шкала Y зависит от включённых линий.</p>
+            <div className="mt-3 flex flex-wrap gap-2">{SCENARIOS.map((item) => <button key={item.id} type="button" aria-pressed={scenario === item.id} className={"rounded-lg border px-2 py-2 text-xs " + (scenario === item.id ? "border-accent bg-bg" : "border-line")} onClick={() => selectScenario(item.id)}><i className="mr-1 inline-block h-2 w-3" style={{ background: "var(--color-sc-" + item.id + ")" }} />{item.ru}</button>)}</div>
+            <details className="mt-3 text-xs">
+              <summary className="cursor-pointer font-medium">Сравнить значения в таблице</summary>
+              <div className="mt-2 overflow-x-auto"><table className="w-full text-left tabular-nums"><caption className="sr-only">Сценарные значения для выбранной территории и масла</caption><thead><tr><th className="py-2">Сценарий</th><th className="py-2 text-right">2030, кг/чел.</th><th className="py-2 text-right">2035, кг/чел.</th><th className="py-2 text-right">2035, тыс. т</th></tr></thead><tbody>{SCENARIOS.map((item) => <tr key={item.id} className="border-t border-line"><th className="py-2 pr-2 font-normal"><button type="button" className="min-h-8 text-left" onClick={() => selectScenario(item.id)}>{item.ru}</button></th>{[2030, 2035].map((point) => <td key={point} className="py-2 pl-2 text-right">{nf1.format(slice(item.id, point, stateId, oil).kg)}</td>)}<td className="py-2 pl-2 text-right">{showValue(slice(item.id, 2035, stateId, oil).kt, "kt")}</td></tr>)}</tbody></table></div>
+            </details>
+          </section>
+        </div>
+
+        <section className="mt-4 rounded-2xl border border-line bg-surface p-4 sm:p-5" aria-label="Предположения сценариев">
+          <h2 className="text-2xl">Что меняется в сценариях</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted">Национальный уровень и будущие доли масел заданы автором модели. Название организации в источниках не означает воспроизведения её прогноза.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{SCENARIOS.map((item) => <details key={item.id} className="rounded-xl border border-line p-3"><summary className="cursor-pointer text-sm font-medium">{item.ru}{item.warn ? " · высокий условный вариант" : ""}</summary><p className="mt-2 text-xs leading-relaxed text-muted">{item.hint}</p><p className="mt-2 text-xs leading-relaxed">{item.source}</p></details>)}</div>
+        </section>
+
+        <section id="sources" className="mt-4 scroll-mt-4 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+          <h2 className="text-2xl">Методика и источники</h2>
+          <div className="mt-3 grid gap-4 lg:grid-cols-2">
+            <div>
+              <h3 className="text-lg">Как читать карту</h3>
+              <ul className="mt-2 list-disc space-y-2 pl-4 text-sm leading-relaxed text-muted">{MODEL_DISCLOSURES.map((text) => <li key={text}>{text}</li>)}</ul>
+            </div>
+            <div>
+              <h3 className="text-lg">Реестр оснований модели</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">Статус относится к указанной проверке источника. Он не подтверждает автоматически все числа атласа.</p>
+              <div className="mt-3 space-y-2">{SOURCES.map((source) => <details key={source.id} className="rounded-xl border border-line p-3"><summary className="cursor-pointer text-sm"><span>{source.title}</span><span className="mt-1 block text-xs text-muted">{sourceStatuses[source.status]}</span></summary><p className="mt-2 text-xs leading-relaxed text-muted">{source.note}</p>{source.url && <a className="mt-2 inline-block text-xs text-accent underline" href={source.url} target="_blank" rel="noreferrer">Открыть источник</a>}</details>)}</div>
+            </div>
+          </div>
+        </section>
+        <footer className="flex flex-wrap items-center justify-between gap-3 px-1 py-5 text-xs text-muted">
+          <span>Тел · Региональная реконструкция и сценарии</span>
+          <a className="text-accent underline" href="https://github.com/romanovkirill-ux/india-edible-oil-atlas" target="_blank" rel="noreferrer">Код, методология и история проекта</a>
+        </footer>
+      </div>
     </main>
   );
 }
 
-function Chip({
-  on,
-  onClick,
-  children,
-}: {
-  on: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex h-11 shrink-0 items-center rounded-full border px-3 text-sm ${
-        on ? "border-ink bg-ink text-bg" : "border-line bg-bg text-ink"
-      }`}
-    >
-      {children}
-    </button>
-  );
+function MetricButton({ active, disabled, onClick, children }: { active: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+  return <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick} className={"min-h-10 rounded-lg border px-2 py-2 text-sm " + (disabled ? "cursor-not-allowed border-line text-muted opacity-40" : active ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface hover:bg-bg")}>{children}</button>;
 }
 
-function MetricBtn({
-  on,
-  onClick,
-  label,
-  disabled,
-}: {
-  on: boolean;
-  onClick: () => void;
-  label: string;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={`h-11 rounded-xl border text-sm ${
-        disabled
-          ? "border-line text-muted opacity-50"
-          : on
-            ? "border-ink bg-ink text-bg"
-            : "border-line bg-bg text-ink"
-      }`}
-    >
-      {label}
-    </button>
-  );
-}

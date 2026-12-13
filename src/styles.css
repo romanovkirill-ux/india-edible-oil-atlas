@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@theme {
+@theme static {
   --color-bg: #f3efe4;
   --color-bg-deep: #e7e0d2;
   --color-surface: #faf7f1;
@@ -9,13 +9,6 @@
   --color-line: #d9d0c2;
   --color-accent: #9c3b24;
   --color-accent-ink: #fff8f3;
-  --color-step-0: #efe8da;
-  --color-step-1: #ead3bc;
-  --color-step-2: #e2b494;
-  --color-step-3: #d48a66;
-  --color-step-4: #c25a38;
-  --color-step-5: #9c3b24;
-  --color-step-6: #5c2216;
   --color-oil-palm: #9c3b24;
   --color-oil-soy: #3d6b4f;
   --color-oil-mustard: #c4a035;
@@ -84,23 +77,58 @@
   }
 }
 
-.fill-step-0 { fill: var(--color-step-0); }
-.fill-step-1 { fill: var(--color-step-1); }
-.fill-step-2 { fill: var(--color-step-2); }
-.fill-step-3 { fill: var(--color-step-3); }
-.fill-step-4 { fill: var(--color-step-4); }
-.fill-step-5 { fill: var(--color-step-5); }
-.fill-step-6 { fill: var(--color-step-6); }
-.bg-step-0 { background: var(--color-step-0); }
-.bg-step-1 { background: var(--color-step-1); }
-.bg-step-2 { background: var(--color-step-2); }
-.bg-step-3 { background: var(--color-step-3); }
-.bg-step-4 { background: var(--color-step-4); }
-.bg-step-5 { background: var(--color-step-5); }
-.bg-step-6 { background: var(--color-step-6); }
+.map-legend-bin {
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  padding: 0.375rem;
+}
+.map-legend-bin[data-active="true"] {
+  border-color: var(--color-ink);
+  background: var(--color-bg);
+  font-weight: 600;
+}
 
 input[type="range"] {
   accent-color: var(--color-accent);
   width: 100%;
   height: 2.75rem;
 }
+
+.field-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+.field-select {
+  min-height: 2.75rem;
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid var(--color-line);
+  border-radius: 0.6rem;
+  padding: 0.5rem;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+}
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+}
+.icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.india-map { max-height: 620px; }
+.india-map [role="button"]:focus-visible {
+  outline: none;
+  stroke: var(--color-ink);
+  stroke-width: 2.5;
+}
+
