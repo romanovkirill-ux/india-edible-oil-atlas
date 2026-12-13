@@ -1,12 +1,13 @@
-import { createRouter } from "@tanstack/react-router";
-import { AppErrorComponent } from "@/lib/error-component";
-import { previewPathRewrite } from "@/lib/preview-path-prefix";
-import { routeTree } from "./routeTree.gen";
+import { createHashHistory, createRouter } from "@tanstack/react-router";
+import { Route as rootRoute } from "./routes/__root";
+import { Route as indexRoute } from "./routes/index";
+
+const routeTree = rootRoute.addChildren([indexRoute]);
 
 export function getRouter() {
-  return createRouter({
-    routeTree,
-    rewrite: previewPathRewrite(),
-    defaultErrorComponent: AppErrorComponent,
-  });
+  return createRouter({ routeTree, history: createHashHistory() });
+}
+
+declare module "@tanstack/react-router" {
+  interface Register { router: ReturnType<typeof getRouter> }
 }

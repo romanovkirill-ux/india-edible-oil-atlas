@@ -1,0 +1,27 @@
+name: Atlas checks
+
+on:
+  pull_request:
+  push:
+    branches: [main, "work/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run audit:model
+      - run: npm run build
+      - run: npm run build:portable
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

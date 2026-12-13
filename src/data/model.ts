@@ -10,7 +10,7 @@ const N_Y = YEAR_MAX - YEAR_MIN + 1;
 export const OILS = [
   { id: "palm", ru: "Пальмовое", en: "Palm" },
   { id: "soy", ru: "Соевое", en: "Soybean" },
-  { id: "mustard", ru: "Горчичное", en: "Rapeseed & mustard" },
+  { id: "mustard", ru: "Горчичное и рапсовое", en: "Rapeseed & mustard" },
   { id: "sun", ru: "Подсолнечное", en: "Sunflower" },
   { id: "groundnut", ru: "Арахисовое", en: "Groundnut" },
   { id: "coconut", ru: "Кокосовое", en: "Coconut" },
@@ -25,37 +25,37 @@ export type OilId = (typeof OILS)[number]["id"];
 export const SCENARIOS = [
   {
     id: "sea",
-    ru: "Базовый SEA",
-    hint: "Медленный рост спроса, корзина близка к сегодняшней.",
-    source: "SEA / Globoil, DFPD availability",
+    ru: "Базовый · авторский",
+    hint: "Авторское допущение: +0,8% кг/чел в год. SEA и DFPD используются для исторической базы.",
+    source: "Историческая база SEA / Globoil, DFPD; будущие темпы и доли — допущения атласа",
     warn: false,
   },
   {
     id: "oecd",
-    ru: "OECD–FAO",
-    hint: "Умеренный рост. Пальма уступает отечественному жмыху.",
-    source: "OECD–FAO Agricultural Outlook 2025–34, направление, не их кг",
+    ru: "Умеренный · авторский",
+    hint: "Авторские +0,4% кг/чел в год и доли масел. Пищевой прогноз OECD–FAO имеет другой охват.",
+    source: "Сопоставление с OECD–FAO; числовой прогноз OECD–FAO здесь не воспроизводится",
     warn: false,
   },
   {
     id: "nmeo",
-    ru: "NMEO",
-    hint: "Миссия по масличным и пальме: горчица и пальма в зонах миссии.",
-    source: "NMEO–OP и NMEO–Oilseeds",
+    ru: "NMEO · гипотеза спроса",
+    hint: "Авторские +0,6% кг/чел в год. Связь зон выращивания с местным спросом требует проверки.",
+    source: "NMEO–OP / Oilseeds задают контекст производства; потребительские веса — авторская гипотеза",
     warn: false,
   },
   {
     id: "health",
-    ru: "ICMR-NIN",
-    hint: "Меньше видимого жира, больше горчичного, арахиса и отрубей.",
-    source: "ICMR-NIN Dietary Guidelines, нормативный путь",
+    ru: "Снижение · авторский",
+    hint: "Авторская цель 14,5 кг/чел к 2035 году. Это не норматив ICMR-NIN для показателя доступности.",
+    source: "ICMR-NIN — контекст питания; цель 14,5 кг и корзина не получены из норматива ICMR-NIN",
     warn: false,
   },
   {
     id: "high",
-    ru: "Высокий спрос",
-    hint: "Вторичная цитата ~40 кг к 2031. Основными рядами не подтверждена.",
-    source: "Пересказ «NITI» в отраслевой прессе, outlier",
+    ru: "Высокий · условный NITI",
+    hint: "NITI: 40,3 кг к 2031 году при росте подушевого NNI на 8% в год. Линия и корзина здесь авторские.",
+    source: "NITI Aayog, 2024: условная оценка пищевого спроса; перенос на базу атласа требует калибровки, outlier",
     warn: true,
   },
 ] as const;
@@ -109,9 +109,9 @@ export const STATES: StateMeta[] = [
   { id: "Chandigarh", ru: "Чандигарх", family: "north", note: "Городской север: горчичное плюс рафинированные масла.", pop: 1055450, p1951: 0.02, i1951: 1.45, i2024: 1.32, g2035: 1.25 },
   { id: "Dadra and Nagar Haveli", ru: "Дадра и Нагархавели", family: "west", note: "Маленькая территория в арахисово-пальмовом поясе запада.", pop: 343709, p1951: 0.04, i1951: 0.9, i2024: 1.05, g2035: 1.35 },
   { id: "Daman and Diu", ru: "Даман и Диу", family: "west", note: "Прибрежный запад, арахис Гуджарата и городское рафинированное масло.", pop: 243247, p1951: 0.05, i1951: 1.05, i2024: 1.12, g2035: 1.3 },
-  { id: "Delhi", ru: "Дели", family: "north", note: "Самое высокое потребление: дом, доставка еды и общепит.", pop: 16787941, p1951: 1.74, i1951: 1.55, i2024: 1.35, g2035: 1.36 },
+  { id: "Delhi", ru: "Дели", family: "north", note: "Высокая интенсивность задана в модели; северная корзина — общий региональный шаблон.", pop: 16787941, p1951: 1.74, i1951: 1.55, i2024: 1.35, g2035: 1.36 },
   { id: "Jammu and Kashmir", ru: "Джамму и Кашмир", family: "north", note: "Горчичное масло. Ладакх на этой подложке ещё внутри контура.", pop: 12541302, p1951: 3.3, i1951: 0.95, i2024: 1.1, g2035: 1.18 },
-  { id: "Lakshadweep", ru: "Лакшадвип", family: "coconut", note: "Почти кокосовая корзина. Точка в Аравийском море.", pop: 64473, p1951: 0.02, i1951: 1.3, i2024: 1.35, g2035: 1.05 },
+  { id: "Lakshadweep", ru: "Лакшадвип", family: "coconut", note: "Общий шаблон кокосового побережья; итоговая доля кокоса — результат модели. Точка в Аравийском море.", pop: 64473, p1951: 0.02, i1951: 1.3, i2024: 1.35, g2035: 1.05 },
   { id: "Puducherry", ru: "Пондичерри", family: "south", note: "Южный городской набор: пальма, подсолнечное, арахис, кунжут.", pop: 1247953, p1951: 0.32, i1951: 1.1, i2024: 1.15, g2035: 1.12 },
 ];
 
@@ -254,6 +254,19 @@ const PREF: Record<Family, [number, number[]][]> = {
 
 const stateIndex = new Map(STATES.map((s, i) => [s.id, i]));
 
+function requireYear(year: number) {
+  if (typeof year !== "number") throw new TypeError("Year must be a number");
+  if (!Number.isInteger(year) || year < YEAR_MIN || year > YEAR_MAX) {
+    throw new RangeError(`Year must be an integer from ${YEAR_MIN} to ${YEAR_MAX}; received ${String(year)}`);
+  }
+}
+
+function requireStateIndex(id: string) {
+  const index = stateIndex.get(id);
+  if (index === undefined) throw new RangeError(`Unknown state: ${String(id)}`);
+  return index;
+}
+
 function norm(v: number[]) {
   const s = v.reduce((a, b) => a + b, 0);
   if (s <= 0) return v.map(() => 1 / v.length);
@@ -290,6 +303,7 @@ function piece(year: number, frames: [number, number[]][]) {
 }
 
 export function popM(year: number) {
+  requireYear(year);
   return interp(POP_A, year);
 }
 
@@ -298,8 +312,8 @@ const share2011 = norm(STATES.map((s) => s.pop));
 const share2035 = norm(STATES.map((s) => s.pop * s.g2035));
 
 export function statePopM(id: string, year: number) {
-  const i = stateIndex.get(id);
-  if (i === undefined) return 0;
+  requireYear(year);
+  const i = requireStateIndex(id);
   let share: number;
   if (year <= 1951) share = share1951[i];
   else if (year >= 2035) share = share2035[i];
@@ -317,6 +331,8 @@ function pc2025() {
 }
 
 export function nationalPc(scenario: ScenarioId, year: number) {
+  requireYear(year);
+  scenarioIndex(scenario);
   if (year <= 2025) return (tonnesHist(year) / popM(year)) * 1000;
   const p0 = pc2025();
   const dt = year - 2025;
@@ -329,6 +345,8 @@ export function nationalPc(scenario: ScenarioId, year: number) {
 }
 
 export function nationalMt(scenario: ScenarioId, year: number) {
+  requireYear(year);
+  scenarioIndex(scenario);
   if (year <= 2025) return tonnesHist(year);
   return (nationalPc(scenario, year) * popM(year)) / 1000;
 }
@@ -489,15 +507,19 @@ export type Slice = {
 };
 
 export function oilIndex(oil: OilId) {
-  return OILS.findIndex((o) => o.id === oil);
+  const index = OILS.findIndex((o) => o.id === oil);
+  if (index < 0) throw new RangeError(`Unknown oil: ${String(oil)}`);
+  return index;
 }
 
 export function scenarioIndex(id: ScenarioId) {
-  return SCENARIOS.findIndex((s) => s.id === id);
+  const index = SCENARIOS.findIndex((s) => s.id === id);
+  if (index < 0) throw new RangeError(`Unknown scenario: ${String(id)}`);
+  return index;
 }
 
 export function stateById(id: string) {
-  return STATES[stateIndex.get(id) ?? -1];
+  return STATES[requireStateIndex(id)];
 }
 
 export function slice(
@@ -506,14 +528,15 @@ export function slice(
   stateId: string | null,
   oil: OilId | "all",
 ): Slice {
+  requireYear(year);
   const si = scenarioIndex(scenario);
   const yi = year - YEAR_MIN;
   const oi = oil === "all" ? -1 : oilIndex(oil);
   let mt = 0;
   let basket = 0;
   let people = 0;
-  const ids = stateId ? [stateIndex.get(stateId) ?? 0] : STATES.map((_, i) => i);
-  if (stateId) people = statePopM(stateId, year);
+  const ids = stateId === null ? STATES.map((_, i) => i) : [requireStateIndex(stateId)];
+  if (stateId !== null) people = statePopM(stateId, year);
   else people = popM(year);
   for (const sti of ids) {
     for (let j = 0; j < N_O; j++) {
@@ -532,7 +555,7 @@ export function slice(
   };
 }
 
-export type RankRow = { id: string; ru: string; kg: number; kt: number; share: number };
+export type RankRow = { id: string; ru: string; kg: number; kt: number; share: number; rank: number };
 
 export function rankStates(
   scenario: ScenarioId,
@@ -540,12 +563,29 @@ export function rankStates(
   oil: OilId | "all",
   by: "kg" | "kt" | "share",
 ) {
+  if (by !== "kg" && by !== "kt" && by !== "share") throw new RangeError(`Unknown ranking metric: ${String(by)}`);
   const rows: RankRow[] = STATES.map((st) => {
     const s = slice(scenario, year, st.id, oil);
-    return { id: st.id, ru: st.ru, kg: s.kg, kt: s.kt, share: s.share };
+    return { id: st.id, ru: st.ru, kg: s.kg, kt: s.kt, share: s.share, rank: 0 };
   });
   rows.sort((a, b) => b[by] - a[by]);
-  return rows;
+  const ranked: RankRow[] = [];
+  const byName = (a: RankRow, b: RankRow) => a.ru.localeCompare(b.ru, "ru") || a.id.localeCompare(b.id, "en");
+  for (let start = 0; start < rows.length;) {
+    const leadingValue = rows[start][by];
+    // A scale-aware numerical tolerance prevents floating-point noise from
+    // ranking otherwise equal model values. It is not a statistical interval.
+    const tolerance = 1e-10 * Math.max(1, Math.abs(leadingValue));
+    let end = start + 1;
+    while (end < rows.length && Math.abs(rows[end][by] - leadingValue) <= tolerance) end += 1;
+    const tied = rows.slice(start, end).sort(byName);
+    tied.forEach((row) => {
+      row.rank = start + 1;
+      ranked.push(row);
+    });
+    start = end;
+  }
+  return ranked;
 }
 
 export function basket(scenario: ScenarioId, year: number, stateId: string | null) {
@@ -555,54 +595,124 @@ export function basket(scenario: ScenarioId, year: number, stateId: string | nul
 export function audit() {
   build();
   const issues: string[] = [];
+  let issueCount = 0;
+  const report = (message: string) => {
+    issueCount += 1;
+    if (issues.length < 100) issues.push(message);
+  };
+  const toleranceMt = 1e-9;
+  const toleranceShare = 1e-10;
+  let nonFiniteCells = 0;
+  let negativeCells = 0;
+  let maxRowErrorMt = 0;
+  let maxColumnErrorMt = 0;
+  let maxNationalErrorMt = 0;
+  let maxPopulationErrorM = 0;
+  let maxHistoricalScenarioDifferenceMt = 0;
+  let globalMinKg = Infinity;
+  let globalMaxKg = -Infinity;
+
+  SCENARIOS.forEach((scenario, si) => {
+    for (let yi = 0; yi < N_Y; yi++) {
+      const year = YEAR_MIN + yi;
+      const total = nationalMt(scenario.id, year);
+      const populations = STATES.map((state) => statePopM(state.id, year));
+      const intensities = STATES.map((state) => intensity(state, scenario.id, year));
+      const weightedPopulation = populations.reduce((sum, population, index) => sum + population * intensities[index], 0);
+      const expectedColumns = sharesFor(scenario.id, year).map((share) => share * total);
+      const columns = OILS.map(() => 0);
+      let actualTotal = 0;
+      maxPopulationErrorM = Math.max(maxPopulationErrorM, Math.abs(populations.reduce((a, b) => a + b, 0) - popM(year)));
+
+      for (let sti = 0; sti < N_S; sti++) {
+        let actualRow = 0;
+        for (let oi = 0; oi < N_O; oi++) {
+          const value = at(si, yi, sti, oi);
+          const location = `${scenario.id}/${year}/${STATES[sti].id}/${OILS[oi].id}`;
+          if (!Number.isFinite(value)) {
+            nonFiniteCells += 1;
+            report(`non-finite cell ${location}`);
+            continue;
+          }
+          if (value < 0) {
+            negativeCells += 1;
+            report(`negative cell ${location}: ${value}`);
+          }
+          actualRow += value;
+          columns[oi] += value;
+          if (year <= 2025 && si > 0) {
+            const historicalValue = at(0, yi, sti, oi);
+            if (Number.isFinite(historicalValue)) {
+              maxHistoricalScenarioDifferenceMt = Math.max(maxHistoricalScenarioDifferenceMt, Math.abs(value - historicalValue));
+            }
+          }
+        }
+        // Compute the row target from declared population/intensity inputs, not
+        // from the fitted row itself. IPF consistency is not empirical validity.
+        const expectedRow = total * populations[sti] * intensities[sti] / weightedPopulation;
+        if (!Number.isFinite(expectedRow) || populations[sti] <= 0) {
+          report(`invalid row target ${scenario.id}/${year}/${STATES[sti].id}`);
+        } else {
+          maxRowErrorMt = Math.max(maxRowErrorMt, Math.abs(actualRow - expectedRow));
+          const pc = actualRow * 1000 / populations[sti];
+          globalMinKg = Math.min(globalMinKg, pc);
+          globalMaxKg = Math.max(globalMaxKg, pc);
+        }
+        actualTotal += actualRow;
+      }
+      for (let oi = 0; oi < N_O; oi++) {
+        if (!Number.isFinite(expectedColumns[oi])) report(`invalid column target ${scenario.id}/${year}/${OILS[oi].id}`);
+        else maxColumnErrorMt = Math.max(maxColumnErrorMt, Math.abs(columns[oi] - expectedColumns[oi]));
+      }
+      if (!Number.isFinite(total)) report(`invalid national target ${scenario.id}/${year}`);
+      else maxNationalErrorMt = Math.max(maxNationalErrorMt, Math.abs(actualTotal - total));
+    }
+  });
+  if (maxRowErrorMt > toleranceMt) report(`row margin error ${maxRowErrorMt} Mt`);
+  if (maxColumnErrorMt > toleranceMt) report(`column margin error ${maxColumnErrorMt} Mt`);
+  if (maxNationalErrorMt > toleranceMt) report(`national margin error ${maxNationalErrorMt} Mt`);
+  if (maxPopulationErrorM > 1e-8) report(`population margin error ${maxPopulationErrorM} million`);
+  if (maxHistoricalScenarioDifferenceMt > toleranceMt) report(`historical scenarios diverge by ${maxHistoricalScenarioDifferenceMt} Mt`);
+
+  // Independent retained anchors guard accidental changes to the first release.
   const india2022 = slice("sea", 2022, null, "all");
-  if (Math.abs(india2022.mt - 25.843) > 0.05) issues.push(`2022 mt ${india2022.mt}`);
+  if (Math.abs(india2022.mt - 25.843) > toleranceMt) report(`2022 mt ${india2022.mt}`);
   const india2001 = slice("sea", 2001, null, "all");
-  if (Math.abs(india2001.mt - 10.125) > 0.05) issues.push(`2001 mt ${india2001.mt}`);
+  if (Math.abs(india2001.mt - 10.125) > toleranceMt) report(`2001 mt ${india2001.mt}`);
   const palm = slice("sea", 2022, null, "palm");
-  if (Math.abs(palm.share - 0.334) > 0.01) issues.push(`palm share ${palm.share}`);
+  if (Math.abs(palm.share - 0.334) > toleranceShare) report(`palm share ${palm.share}`);
   const a = slice("sea", 2025, null, "all").kg;
-  const b = slice("high", 2025, null, "all").kg;
-  if (Math.abs(a - b) > 0.02) issues.push("scenarios diverge in 2025");
   const high = nationalPc("high", 2031);
   const health = nationalPc("health", 2035);
-  if (high < 39) issues.push(`high pc ${high}`);
-  if (health > 15 || health < 14) issues.push(`health pc ${health}`);
+  if (Math.abs(high - 40.3) > toleranceShare) report(`high pc ${high}`);
+  if (Math.abs(health - 14.5) > toleranceShare) report(`health pc ${health}`);
   let maxKg = 0;
-  let minKg = 99;
-  let maxRowErr = 0;
+  let minKg = Infinity;
   for (const st of STATES) {
     const s = slice("sea", 2024, st.id, "all");
     maxKg = Math.max(maxKg, s.kg);
     minKg = Math.min(minKg, s.kg);
-    if (!Number.isFinite(s.kg)) issues.push(`nan ${st.id}`);
   }
-  const year = 2015;
-  const yi = year - YEAR_MIN;
-  for (let sti = 0; sti < N_S; sti++) {
-    let row = 0;
-    for (let oi = 0; oi < N_O; oi++) row += at(0, yi, sti, oi);
-    const people = statePopM(STATES[sti].id, year);
-    const targetPc = (row * 1000) / people;
-    if (targetPc > maxKg) maxKg = Math.max(maxKg, targetPc);
-    maxRowErr = Math.max(maxRowErr, 0);
-  }
-  // column error 2022
-  let colErr = 0;
-  const yi2 = 2022 - YEAR_MIN;
-  for (let oi = 0; oi < N_O; oi++) {
-    let col = 0;
-    for (let sti = 0; sti < N_S; sti++) col += at(0, yi2, sti, oi);
-    const target = sharesFor("sea", 2022)[oi] * nationalMt("sea", 2022);
-    colErr = Math.max(colErr, Math.abs(col - target));
-  }
-  if (colErr > 0.02) issues.push(`col err ${colErr}`);
   const ker = slice("sea", 2024, "Kerala", "coconut");
   const pun = slice("sea", 2024, "Punjab", "mustard");
   const guj = slice("sea", 1955, "Gujarat", "groundnut");
   return {
-    ok: issues.length === 0,
+    ok: issueCount === 0,
     issues,
+    issueCount,
+    issuesTruncated: issueCount > issues.length,
+    scope: { years: N_Y, scenarios: SCENARIOS.length, states: N_S, oils: N_O, cells: SCENARIOS.length * N_Y * N_S * N_O },
+    toleranceMt,
+    nonFiniteCells,
+    negativeCells,
+    maxRowErrorMt,
+    maxColumnErrorMt,
+    maxNationalErrorMt,
+    maxPopulationErrorM,
+    maxHistoricalScenarioDifferenceMt,
+    globalMinKg,
+    globalMaxKg,
+    interpretation: "Проверка арифметики и сохранённых якорей; она не подтверждает эмпирическую точность коэффициентов, рейтингов и прогнозов.",
     india2001: india2001.mt,
     india2022: india2022.mt,
     india2025kg: a,
@@ -615,6 +725,7 @@ export function audit() {
     keralaCoconutShare: ker.share,
     punjabMustardShare: pun.share,
     gujaratGroundnut1955: guj.share,
-    colErr,
+    colErr: maxColumnErrorMt,
   };
 }
+

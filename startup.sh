@@ -1,8 +1,5 @@
 #!/bin/sh
-set -e
-cd /workspace
-if curl -sf -o /dev/null --max-time 1 http://127.0.0.1:8080/; then
-  exit 0
-fi
-npm run dev > /tmp/dev-server.log 2>&1 &
-exit 0
+set -eu
+ATLAS_PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$ATLAS_PROJECT_DIR"
+exec npm run dev -- "$@"
